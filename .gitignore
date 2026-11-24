@@ -1,0 +1,19 @@
+# Node_modules et artefacts runtime
+node_modules/
+
+# Sorties de build
+apps/api/dist/
+apps/web/dist/
+
+# Données runtime
+data/
+uploads/
+*.db
+*.db-shm
+*.db-wal
+
+# Fichiers secrets locaux (le template .env.example est commité)
+.env
+
+# Caches Vite
+node_modules/.vite

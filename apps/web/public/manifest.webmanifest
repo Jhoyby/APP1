@@ -1,0 +1,20 @@
+{
+  "name": "ECOFORCE — Mutualité intelligente",
+  "short_name": "ECOFORCE",
+  "description": "Suivi transparent de votre épargne, de vos cotisations et de vos dettes.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f4faf6",
+  "theme_color": "#0f7a4f",
+  "lang": "fr",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

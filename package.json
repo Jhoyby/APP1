@@ -1,0 +1,28 @@
+{
+  "name": "ecoforce",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ECOFORCE - Gestion intelligente de mutualité (tontine rotative)",
+  "workspaces": [
+    "apps/api",
+    "apps/web"
+  ],
+  "scripts": {
+    "build": "npm run build -w @ecoforce/api && npm run build -w @ecoforce/web",
+    "dev": "concurrently -k -n api,web -c green,cyan \"npm:dev -w @ecoforce/api\" \"npm:dev -w @ecoforce/web\"",
+    "dev:api": "npm run dev -w @ecoforce/api",
+    "dev:web": "npm run dev -w @ecoforce/web",
+    "start": "npm run start -w @ecoforce/api",
+    "test": "npm run test -w @ecoforce/api",
+    "seed": "npm run seed -w @ecoforce/api"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  }
+}
