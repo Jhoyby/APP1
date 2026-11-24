@@ -12,7 +12,7 @@
     "dev": "concurrently -k -n api,web -c green,cyan \"npm:dev -w @ecoforce/api\" \"npm:dev -w @ecoforce/web\"",
     "dev:api": "npm run dev -w @ecoforce/api",
     "dev:web": "npm run dev -w @ecoforce/web",
-    "start": "npm run start -w @ecoforce/api",
+    "start": "npm run build -w @ecoforce/api && npm run start -w @ecoforce/api",
     "test": "npm run test -w @ecoforce/api",
     "seed": "npm run seed -w @ecoforce/api"
   },
