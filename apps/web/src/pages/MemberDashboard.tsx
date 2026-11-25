@@ -164,11 +164,13 @@ export function MemberDashboard() {
 
       <section className="hero-card">
         <div className="hero-card__content">
-          <span className="hero-card__eyebrow"><CalendarDays size={15} /> {cycle.name}</span>
-          <h2>Bonjour {member?.fullName?.split(' ')[0] || 'membre'} 🌱</h2>
-          <p>
+          <span className="hero-card__eyebrow"><CalendarDays size={15} /> {cycle.name} — Suivi de l’épargne</span>
+          <h2>Bonjour {member?.fullName?.split(' ')[0] || 'membre'} 👋</h2>
+          <p className="hero-card__sub">
             Vous êtes au <strong>mois {cycle.currentMonth || 1} sur 12</strong> de votre exercice.
-            {typeof cycle.daysRemaining === 'number' && <> Il reste <strong>{cycle.daysRemaining} jours</strong> avant la clôture.</>}
+            {typeof cycle.daysRemaining === 'number' && cycle.daysRemaining > 0 && (
+              <> Il reste <strong>{cycle.daysRemaining} jours</strong> avant la clôture.</>
+            )}
           </p>
           <div className="hero-card__meta">
             <span><ShieldCheck size={15} /> {member?.memberCode}</span>
