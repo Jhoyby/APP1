@@ -97,6 +97,8 @@ export function AccueilPage() {
           <Link to="/admin/gate" className="btn btn--ghost"><ShieldCheck size={16} /> Accéder au portail admin (code secret)</Link>
         </div>
       </section>
+
+      <div className="songo-footer"><span className="songo-pill">SONGOLOLO</span></div>
     </section>
   );
 }
