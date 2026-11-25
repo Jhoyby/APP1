@@ -26,7 +26,7 @@ export function Layout({ mode = 'member' }: { mode?: 'member' | 'admin' }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const online = useOnline();
   const location = useLocation();
-  const { member, admin } = useAuth();
+  const { member, admin, logoutMember, logoutAdmin } = useAuth();
   const page = TITLES[location.pathname] || (mode === 'admin' ? TITLES['/admin'] : TITLES['/']);
   const name = mode === 'admin' ? admin?.fullName || 'Administrateur' : member?.fullName || 'Membre';
 
@@ -64,6 +64,9 @@ export function Layout({ mode = 'member' }: { mode?: 'member' | 'admin' }) {
                 <small>{mode === 'admin' ? 'Administrateur' : member?.memberCode || 'Membre'}</small>
               </div>
             </div>
+            <button type="button" className="btn btn--ghost btn--sm topbar__logout" onClick={mode === 'admin' ? logoutAdmin : logoutMember}>
+              {mode === 'admin' ? 'Quitter l’administration' : 'Se déconnecter'}
+            </button>
           </div>
         </header>
         <main className="page-content">
