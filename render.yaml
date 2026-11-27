@@ -1,15 +1,12 @@
 # Déploiement Render: service unique (API + frontend web servis par l'API).
 # Repo: https://github.com/Jhoyby/APP1
+# Plan free: pas de disque persistant => SQLite/uploads réinitialisés au redémarrage/redéploiement.
 services:
   - type: web
     name: ecoforce
     runtime: docker
-    plan: starter
+    plan: free
     healthCheckPath: /api/health
-    disk:
-      name: ecoforce-data
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
       - key: NODE_ENV
         value: production
@@ -24,8 +21,4 @@ services:
       - key: ADMIN_MASTER_PASSWORD
         sync: false
       - key: SEED_DEMO_DATA
-        value: "false"
-      - key: ECOFORCE_DB_DIR
-        value: /var/data/data
-      - key: UPLOAD_DIR
-        value: /var/data/uploads
+        value: "true"

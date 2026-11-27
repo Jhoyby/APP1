@@ -221,13 +221,10 @@ Le repo est prêt pour un déploiement **single-service** sur [Render](https://r
 
 1. Poussez le code sur GitHub (ex. `https://github.com/Jhoyby/APP1`).
 2. Sur Render : **New > Blueprint** (recommandé, utilise `render.yaml`) ou **New Web Service** avec runtime Docker.
-3. Vérifiez/configurez :
-   - **Disk persistant** monté sur `/var/data` (SQLite + uploads). Sans disque, les données sont perdues au redéploiement.
-   - **Variables d’environnement** : `ADMIN_MASTER_PASSWORD` (obligatoire), `ALLOWED_ORIGINS` (ex. `https://votre-service.onrender.com`), `JWT_SECRET` (généré par `render.yaml`), `SEED_DEMO_DATA=false` en production réelle.
-   - `ECOFORCE_DB_DIR=/var/data/data` et `UPLOAD_DIR=/var/data/uploads` sont définis par `render.yaml`.
-4. Déployez. L’application sera accessible sur l’URL Render ; le frontend appelle l’API en même origine (`VITE_API_URL` vide par défaut en build de production).
+3. Choisissez le **plan Free** pour démarrer sans payer. Renseignez `ADMIN_MASTER_PASSWORD` et `ALLOWED_ORIGINS=https://<ton-service>.onrender.com`.
+4. Déployez. L’application sera accessible sur l’URL Render ; le frontend appelle l’API en même origine.
 
-> **SQLite** convient à une mutualité de taille modérée avec disque persistant. Pour une montée en charge/multi-instance, voir [Passage à PostgreSQL / production](#passage-à-postgresql--production).
+> **Limite du plan Free** : sans disque persistant, la base SQLite (`data/ecoforce.db`) et les uploads sont réinitialisés à chaque redémarrage/redéploiement/mise en veille. `SEED_DEMO_DATA=true` permet de repartir avec des données de démo. Pour conserver les données, passez à un plan avec disque persistant et définissez `ECOFORCE_DB_DIR=/var/data/data`, `UPLOAD_DIR=/var/data/uploads`.
 
 ---
 
