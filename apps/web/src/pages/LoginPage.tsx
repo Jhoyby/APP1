@@ -175,7 +175,7 @@ export function LoginPage() {
                   type="text"
                   value={name}
                   onChange={(event) => setName(event.target.value)}
-                  placeholder="Votre nom (ex. Alice Mukendi)"
+                  placeholder="Votre nom (ex. BOZAMA LANDU)"
                   autoComplete="username"
                 />
               </label>

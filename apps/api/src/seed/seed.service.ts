@@ -29,7 +29,7 @@ export class SeedService {
       return;
     }
     this.seed();
-    this.logger.log('Données de démonstration créées (5 membres, cotisations, dettes, réclamations).');
+    this.logger.log('Données de démonstration créées (4 membres, cotisations, dettes, réclamations).');
   }
 
   /** Migrations douces : montants mensuels standards par défaut. */
@@ -95,21 +95,20 @@ export class SeedService {
     );
 
     const members = [
-      { name: 'Alice Mukendi', phone: '+243810000001', monthly: 100, social: 5 },
-      { name: 'Bob Kalonji', phone: '+243810000002', monthly: 150, social: 5 },
-      { name: 'Chantal Nsimba', phone: '+243810000003', monthly: 80, social: 3 },
-      { name: 'David Kabeya', phone: '+243810000004', monthly: 200, social: 10 },
-      { name: 'Esther Tshala', phone: '+243810000005', monthly: 120, social: 5 },
+      { name: 'BOZAMA LANDU', phone: '+243810000001', monthly: 100, social: 5, sex: 'M' },
+      { name: 'BONGOY EKO', phone: '+243810000002', monthly: 150, social: 5, sex: 'M' },
+      { name: 'NSIMBA NZAU-NZAU', phone: '+243810000003', monthly: 80, social: 3, sex: 'M' },
+      { name: 'MBUILU LUKALADIELA', phone: '+243810000004', monthly: 200, social: 10, sex: 'M' },
     ];
     const ids: string[] = [];
     members.forEach((member, index) => {
       const id = uid();
       ids.push(id);
       this.db.run(
-        `INSERT INTO Users (id, member_code, full_name, phone_number, password_hash, role, monthly_commitment_cents,
+        `INSERT INTO Users (id, member_code, full_name, sex, phone_number, password_hash, role, monthly_commitment_cents,
           social_fund_cents, must_change_password, token_version, is_active, created_at)
-         VALUES (?, ?, ?, ?, ?, 'MEMBER', ?, ?, 0, 0, 1, ?)`,
-        [id, `ECO-${String(index + 1).padStart(3, '0')}`, member.name, member.phone, hashPassword('123456'), toCents(member.monthly), toCents(member.social), isoNow()],
+         VALUES (?, ?, ?, ?, ?, ?, 'MEMBER', ?, ?, 0, 0, 1, ?)`,
+        [id, `ECO-${String(index + 1).padStart(3, '0')}`, member.name, member.sex, member.phone, hashPassword('123456'), toCents(member.monthly), toCents(member.social), isoNow()],
       );
     });
 
