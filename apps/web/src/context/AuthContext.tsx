@@ -27,8 +27,8 @@ interface AuthContextValue {
   adminToken: string | null;
   requiresPasswordChange: boolean;
   checkingSession: boolean;
-  loginMember: (phone: string, password: string) => Promise<LoginMemberResponse>;
-  loginAdmin: (secret: string, password: string) => Promise<LoginAdminResponse>;
+  loginMember: (name: string, password: string) => Promise<LoginMemberResponse>;
+  loginAdmin: (username: string, password: string) => Promise<LoginAdminResponse>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
   logoutMember: () => void;
   logoutAdmin: () => void;
@@ -191,10 +191,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [adminToken, clearAdminSession]);
 
-  const loginMember = useCallback(async (phone: string, password: string) => {
+  const loginMember = useCallback(async (name: string, password: string) => {
     const response = await api.post<LoginMemberResponse>(
       '/api/auth/member/login',
-      { phone, password },
+      { name, password },
       { token: 'none' },
     );
     setToken('member', response.token);
@@ -210,10 +210,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return response;
   }, []);
 
-  const loginAdmin = useCallback(async (secret: string, password: string) => {
+  const loginAdmin = useCallback(async (username: string, password: string) => {
     const response = await api.post<LoginAdminResponse>(
-      '/api/auth/secret-gate/admin',
-      { secret, password },
+      '/api/auth/admin/login',
+      { username, password },
       { token: 'none' },
     );
     setToken('admin', response.token);

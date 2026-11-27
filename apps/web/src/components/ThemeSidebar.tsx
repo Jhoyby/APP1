@@ -1,5 +1,6 @@
 import {
   BookOpen,
+  HandHeart,
   BrainCircuit,
   CalendarCheck,
   ChevronRight,
@@ -15,7 +16,7 @@ import {
   Users,
   Wallet,
 } from 'lucide-react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useNavigate } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { useAuth } from '../context/AuthContext';
 
@@ -36,6 +37,7 @@ const ADMIN_NAV: NavTarget[] = [
   { to: '/admin', label: 'Vue d’ensemble', icon: <LayoutDashboard size={19} />, end: true },
   { to: '/admin/membres', label: 'Membres', icon: <Users size={19} /> },
   { to: '/admin/finances', label: 'Finances', icon: <Wallet size={19} /> },
+  { to: '/admin/assistances', label: 'Assistances', icon: <HandHeart size={19} /> },
   { to: '/admin/reclamations', label: 'Réclamations', icon: <ReceiptText size={19} /> },
   { to: '/admin/analyse-ia', label: 'Analyse IA', icon: <BrainCircuit size={19} /> },
   { to: '/admin/audit', label: 'Audit & grand livre', icon: <ScrollText size={19} /> },
@@ -47,10 +49,18 @@ const ADMIN_NAV: NavTarget[] = [
 
 export function ThemeSidebar({ mode, onNavigate }: { mode: 'member' | 'admin'; onNavigate?: () => void }) {
   const { member, admin, logoutMember, logoutAdmin } = useAuth();
+  const navigate = useNavigate();
   const isAdmin = mode === 'admin';
   const items = isAdmin ? ADMIN_NAV : MEMBER_NAV;
   const displayName = isAdmin ? admin?.fullName || 'Administrateur' : member?.fullName || 'Membre ECOFORCE';
   const displayCode = isAdmin ? 'Accès privilégié' : member?.memberCode || '—';
+
+  const handleLogout = () => {
+    if (isAdmin) logoutAdmin();
+    else logoutMember();
+    onNavigate?.();
+    navigate('/', { replace: true });
+  };
 
   return (
     <aside className="sidebar">
@@ -102,7 +112,7 @@ export function ThemeSidebar({ mode, onNavigate }: { mode: 'member' | 'admin'; o
             <span>Vos données financières sont consultables à tout moment.</span>
           </div>
         )}
-        <button type="button" className="sidebar__logout" onClick={isAdmin ? logoutAdmin : logoutMember}>
+        <button type="button" className="sidebar__logout" onClick={handleLogout}>
           {isAdmin ? 'Quitter l’administration' : 'Se déconnecter'}
         </button>
         <span className="sidebar__version">ECOFORCE v1.0.0</span>

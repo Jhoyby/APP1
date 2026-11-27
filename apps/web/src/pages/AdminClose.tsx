@@ -17,6 +17,8 @@ export function AdminClose() {
   const [cycleId, setCycleId] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [confirmResetFinancials, setConfirmResetFinancials] = useState(false);
+  const [resettingFinancials, setResettingFinancials] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [closedResult, setClosedResult] = useState<CloseResult | null>(null);
@@ -52,6 +54,20 @@ export function AdminClose() {
       success('Rapport CSV téléchargé.');
     } catch (err) {
       toastError(errorMessage(err));
+    }
+  };
+
+  const resetFinancials = async () => {
+    setResettingFinancials(true);
+    try {
+      const result = await api.post<{ contributions: number; debts: number; pending: number; cycleName: string }>('/api/admin/cycle/reset-financials', {});
+      setConfirmResetFinancials(false);
+      success(`Cotisations et dettes remises à zéro pour ${result.cycleName} (${result.contributions} cotisation(s), ${result.debts} dette(s)).`);
+      await load();
+    } catch (err) {
+      toastError(errorMessage(err));
+    } finally {
+      setResettingFinancials(false);
     }
   };
 
@@ -93,6 +109,7 @@ export function AdminClose() {
         </label>
         <button className="btn btn--ghost btn--sm" onClick={() => void load()}><RefreshCw size={15} /> Recalculer</button>
         <button className="btn btn--ghost btn--sm" onClick={() => void exportCsv()} disabled={!preview}><Download size={15} /> Exporter CSV</button>
+        <button className="btn btn--ghost btn--sm" onClick={() => setConfirmResetFinancials(true)} disabled={!preview || preview.cycle.status === 'CLOSED'}><ShieldAlert size={15} /> Vider cotisations & dettes</button>
         <button className="btn btn--primary btn--sm" onClick={() => setConfirmOpen(true)} disabled={!preview || preview.cycle.status === 'CLOSED'}><LockKeyhole size={15} /> Clôturer l’exercice</button>
       </div>
 
@@ -168,6 +185,19 @@ export function AdminClose() {
           </Card>
         </>
       )}
+
+      <Modal
+        open={confirmResetFinancials}
+        onClose={() => setConfirmResetFinancials(false)}
+        title="Vider les cotisations et dettes"
+        size="sm"
+        footer={<><button className="btn btn--ghost" onClick={() => setConfirmResetFinancials(false)}>Annuler</button><button className="btn btn--danger" onClick={() => void resetFinancials()} disabled={resettingFinancials}>{resettingFinancials ? 'Remise à zéro…' : 'Vider à zéro'}</button></>}
+      >
+        <Alert variant="warning" title="Action sensible">
+          Toutes les cotisations, dettes, contributions en attente et écritures financières de l’exercice actif seront supprimées pour tous les membres. Les comptes membres sont conservés. Utilisez cette action avant de sauvegarder/clôturer un exercice si vous voulez repartir à zéro.
+        </Alert>
+        {preview && <div className="confirm-summary"><span>{preview.cycle.name}</span><strong>{preview.totals.members} membre(s)</strong><small>cotisations et dettes remises à zéro</small></div>}
+      </Modal>
 
       <Modal
         open={confirmOpen}

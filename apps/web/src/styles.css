@@ -268,6 +268,7 @@ h1, h2, h3, h4, p { margin-top: 0; }
 /* ------------------------------------------------------------ stat cards */
 .stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 15px; }
 .stats-grid--five { grid-template-columns: repeat(5, minmax(0, 1fr)); margin-bottom: 20px; }
+.stats-grid--six { grid-template-columns: repeat(6, minmax(0, 1fr)); margin-bottom: 20px; }
 .stats-grid--four { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 20px; }
 .stat-card { background: var(--surface); border: 1px solid var(--line); border-radius: 15px; padding: 18px; box-shadow: var(--shadow-sm); position: relative; overflow: hidden; }
 .stat-card::after { content: ''; position: absolute; right: -26px; bottom: -36px; width: 105px; height: 105px; border-radius: 50%; background: var(--green-50); }
@@ -709,7 +710,7 @@ h1, h2, h3, h4, p { margin-top: 0; }
 
 /* ------------------------------------------------------------- responsive */
 @media (max-width: 1180px) {
-  .stats-grid--five { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .stats-grid--five, .stats-grid--six { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .form-row--three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
@@ -735,7 +736,7 @@ h1, h2, h3, h4, p { margin-top: 0; }
   .topbar__titles p { display: none; }
   .topbar__user-info, .online-badge { display: none; }
   .topbar__user { padding-left: 9px; }
-  .stats-grid, .stats-grid--four, .stats-grid--five { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stats-grid, .stats-grid--four, .stats-grid--five, .stats-grid--six { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .debt-card__grid { grid-template-columns: repeat(2, 1fr); }
   .page-content { padding: 18px 14px 36px; }
   .card__header { padding: 17px 16px 0; }
@@ -766,7 +767,7 @@ h1, h2, h3, h4, p { margin-top: 0; }
 }
 
 @media (max-width: 460px) {
-  .stats-grid, .stats-grid--four, .stats-grid--five { grid-template-columns: 1fr; }
+  .stats-grid, .stats-grid--four, .stats-grid--five, .stats-grid--six { grid-template-columns: 1fr; }
   .debt-card__simulation-values { grid-template-columns: 1fr; }
   .debt-card__simulation-values > svg { transform: rotate(90deg); }
   .action-bar__buttons { width: 100%; }

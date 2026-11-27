@@ -39,6 +39,7 @@ export class DatabaseService implements OnModuleDestroy {
         id TEXT PRIMARY KEY,
         member_code TEXT NOT NULL UNIQUE,
         full_name TEXT NOT NULL,
+        sex TEXT,
         phone_number TEXT NOT NULL UNIQUE,
         email_address TEXT,
         password_hash TEXT NOT NULL,
@@ -86,7 +87,7 @@ export class DatabaseService implements OnModuleDestroy {
         user_id TEXT NOT NULL REFERENCES Users(id) ON DELETE CASCADE,
         cycle_id TEXT REFERENCES FiscalCycles(id) ON DELETE SET NULL,
         debt_id TEXT REFERENCES Debts(id) ON DELETE SET NULL,
-        type TEXT NOT NULL CHECK (type IN ('CONTRIBUTION','DEBT_ISSUED','DEBT_REPAYMENT','INTEREST_APPLIED','FINAL_PAYOUT','SOCIAL_FUND')),
+        type TEXT NOT NULL CHECK (type IN ('CONTRIBUTION','DEBT_ISSUED','DEBT_REPAYMENT','INTEREST_APPLIED','FINAL_PAYOUT','SOCIAL_FUND','ASSISTANCE')),
         amount_cents INTEGER NOT NULL,
         balance_after_cents INTEGER NOT NULL DEFAULT 0,
         description TEXT NOT NULL,
@@ -182,7 +183,49 @@ export class DatabaseService implements OnModuleDestroy {
         created_at TEXT NOT NULL
       );
       CREATE INDEX IF NOT EXISTS idx_pending_user ON PendingContributions(user_id, status);
+
+      CREATE TABLE IF NOT EXISTS Assistances (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES Users(id) ON DELETE CASCADE,
+        cycle_id TEXT NOT NULL REFERENCES FiscalCycles(id) ON DELETE CASCADE,
+        type TEXT NOT NULL CHECK (type IN ('MARIAGE','MALADE','DECES')),
+        amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+        note TEXT,
+        recorded_by TEXT REFERENCES Users(id),
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_assistances_cycle ON Assistances(cycle_id, created_at);
     `);
+
+    // Migrations douces pour les bases existantes.
+    const userColumns = this.db.prepare('PRAGMA table_info(Users)').all() as Array<{ name: string }>;
+    if (!userColumns.some((column) => column.name === 'sex')) {
+      this.db.exec('ALTER TABLE Users ADD COLUMN sex TEXT');
+    }
+
+    const ledgerSql = this.one<{ sql: string }>("SELECT sql FROM sqlite_master WHERE type='table' AND name='TransactionsLedger'")?.sql || '';
+    if (ledgerSql && !ledgerSql.includes("'ASSISTANCE'")) {
+      this.db.exec(`
+        PRAGMA foreign_keys = OFF;
+        CREATE TABLE IF NOT EXISTS TransactionsLedger_new (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL REFERENCES Users(id) ON DELETE CASCADE,
+          cycle_id TEXT REFERENCES FiscalCycles(id) ON DELETE SET NULL,
+          debt_id TEXT REFERENCES Debts(id) ON DELETE SET NULL,
+          type TEXT NOT NULL CHECK (type IN ('CONTRIBUTION','DEBT_ISSUED','DEBT_REPAYMENT','INTEREST_APPLIED','FINAL_PAYOUT','SOCIAL_FUND','ASSISTANCE')),
+          amount_cents INTEGER NOT NULL,
+          balance_after_cents INTEGER NOT NULL DEFAULT 0,
+          description TEXT NOT NULL,
+          recorded_by TEXT REFERENCES Users(id),
+          created_at TEXT NOT NULL
+        );
+        INSERT INTO TransactionsLedger_new SELECT id, user_id, cycle_id, debt_id, type, amount_cents, balance_after_cents, description, recorded_by, created_at FROM TransactionsLedger;
+        DROP TABLE TransactionsLedger;
+        ALTER TABLE TransactionsLedger_new RENAME TO TransactionsLedger;
+        CREATE INDEX IF NOT EXISTS idx_ledger_user ON TransactionsLedger(user_id, created_at);
+        PRAGMA foreign_keys = ON;
+      `);
+    }
   }
 
   private normalize(params: any[]): any[] {
@@ -250,6 +293,7 @@ export interface UserRow {
   id: string;
   member_code: string;
   full_name: string;
+  sex: string | null;
   phone_number: string;
   email_address: string | null;
   password_hash: string;

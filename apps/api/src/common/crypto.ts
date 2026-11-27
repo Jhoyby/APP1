@@ -91,3 +91,28 @@ export function passwordIsStrong(password: string): boolean {
     /[^A-Za-z0-9]/.test(password)
   );
 }
+
+/** Génère un mot de passe aléatoire fort (utilisé quand l'admin ne fournit pas le sien). */
+export function randomPassword(length = 12): string {
+  const lower = 'abcdefghijkmnopqrstuvwxyz';
+  const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const digit = '23456789';
+  const symbol = '!@#$%*?';
+  const all = lower + upper + digit + symbol;
+  const pick = (set: string, n: number): string => {
+    let out = '';
+    const bytes = randomBytes(n);
+    for (let i = 0; i < n; i += 1) out += set[bytes[i] % set.length];
+    return out;
+  };
+  const size = Math.max(10, length);
+  const required = [pick(lower, 1), pick(upper, 1), pick(digit, 1), pick(symbol, 1)];
+  const rest = pick(all, size - required.length).split('');
+  const pool = [...required, ...rest];
+  // mélange Fisher–Yates
+  for (let i = pool.length - 1; i > 0; i -= 1) {
+    const j = randomBytes(1)[0] % (i + 1);
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.join('');
+}

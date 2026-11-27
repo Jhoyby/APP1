@@ -172,12 +172,34 @@ export interface AdminOverview {
   totalDebt: number;
   openClaims: number;
   monthContributions: number;
+  totalSocial?: number;
+  totalAssistance?: number;
+  assistanceByType?: { MARIAGE: number; MALADE: number; DECES: number };
+}
+
+export interface AssistanceItem {
+  id: string;
+  memberId: string;
+  memberCode: string;
+  fullName: string;
+  type: 'MARIAGE' | 'MALADE' | 'DECES';
+  amount: number;
+  note?: string | null;
+  createdAt: string;
+}
+
+export interface AssistancesResponse {
+  cycle: Cycle;
+  total: number;
+  byType: { MARIAGE: number; MALADE: number; DECES: number };
+  items: AssistanceItem[];
 }
 
 export interface AdminMemberDetails {
   id: string;
   memberCode: string;
   fullName: string;
+  sex?: string | null;
   phoneNumber: string;
   monthlyCommitment: number;
   socialFund: number;
@@ -232,9 +254,12 @@ export interface Payout {
 
 export interface CreateMemberPayload {
   fullName: string;
+  sex?: 'M' | 'F';
   phone: string;
   monthlyCommitment: number;
   socialFund?: number;
+  /** Mot de passe attribué au membre par l'administrateur. */
+  password?: string;
   initialPin?: string;
 }
 
@@ -244,22 +269,30 @@ export interface CreateMemberResponse {
   fullName: string;
   phoneNumber: string;
   monthlyCommitment: number;
-  initialPin: string;
+  /** Mot de passe attribué (à communiquer une seule fois). */
+  initialPassword: string;
+  mustChangePassword?: boolean;
 }
 
 export interface UpdateMemberPayload {
   fullName?: string;
+  sex?: 'M' | 'F';
   phone?: string;
   monthlyCommitment?: number;
   socialFund?: number;
   isActive?: boolean;
+  /** Réattribuer un nouveau mot de passe généré. */
+  resetPassword?: boolean;
+  /** Nouveau mot de passe attribué par l'administrateur. */
+  newPassword?: string;
   resetPin?: boolean;
 }
 
 export interface UpdateMemberResponse {
   id: string;
   memberCode: string;
-  initialPin?: string | null;
+  initialPassword?: string | null;
+  passwordReset?: boolean;
 }
 
 export interface ContributionPayload {
@@ -489,6 +522,8 @@ export interface MailSendResult {
 export interface AdminSettings {
   interestRatePercent: number;
   maintenance404: boolean;
+  monthlySavings: number;
+  monthlySocial: number;
   cycleId: string;
   cycleName: string;
 }

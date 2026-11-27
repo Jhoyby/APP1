@@ -42,7 +42,7 @@ const STEPS = [
   },
   {
     title: 'Notre portail privé',
-    description: 'Accès sécurisé (code secret) à la pilotation de la mutualité, des finances et des an analyses.',
+    description: 'Accès sécurisé (nom d’administrateur) à la pilotation de la mutualité, des finances et des analyses.',
     icon: ShieldCheck,
   },
 ];
@@ -59,7 +59,7 @@ export function AccueilPage() {
         </p>
         <div className="landing__actions">
           <Link to="/login" className="btn btn--primary"><Users size={16} /> Se connecter au portail membre</Link>
-          <Link to="/admin/gate" className="btn btn--ghost"><ShieldCheck size={16} /> Accéder à l’administration (secret)</Link>
+          <Link to="/admin/gate" className="btn btn--ghost"><ShieldCheck size={16} /> Accéder à l’administration</Link>
         </div>
         <div className="landing__stats">
           <div className="landing__stat"><strong><Landmark size={20} /></strong><span>Exercice à 12 mois</span></div>
@@ -94,7 +94,7 @@ export function AccueilPage() {
         <p className="landing__cta-sub">Créez vos membres, configurez l’exercice et commencez à collecter ensemble.</p>
         <div className="landing__cta-actions">
           <Link to="/login" className="btn btn--primary"><Users size={16} /> Se connecter au portail membre</Link>
-          <Link to="/admin/gate" className="btn btn--ghost"><ShieldCheck size={16} /> Accéder au portail admin (code secret)</Link>
+          <Link to="/admin/gate" className="btn btn--ghost"><ShieldCheck size={16} /> Accéder au portail admin</Link>
         </div>
       </section>
 

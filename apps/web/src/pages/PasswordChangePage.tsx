@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { errorMessage } from '../api/client';
 import { useToast } from '../components/Toast';
 
+const PIN = /^\d{4}$/;
 const STRONG_PASSWORD = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{10,}$/;
 
 export function PasswordChangePage() {
@@ -21,8 +22,8 @@ export function PasswordChangePage() {
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError('');
-    if (!STRONG_PASSWORD.test(newPassword)) {
-      setError('Le mot de passe doit contenir 10 caractères minimum, une majuscule, une minuscule, un chiffre et un symbole.');
+    if (!PIN.test(newPassword) && !STRONG_PASSWORD.test(newPassword)) {
+      setError('Le nouveau mot de passe doit contenir 10 caractères minimum (majuscule, minuscule, chiffre, symbole) ou être un code PIN de 4 chiffres.');
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -52,13 +53,13 @@ export function PasswordChangePage() {
         </p>
 
         <Alert variant="info" title="Mot de passe temporaire">
-          Votre code PIN initial doit être remplacé. Conservez votre nouveau mot de passe en lieu sûr.
+          Votre mot de passe initial peut être remplacé. Conservez votre nouveau mot de passe en lieu sûr.
         </Alert>
         {error && <Alert variant="error">{error}</Alert>}
 
         <form onSubmit={submit} className="form-stack">
           <label className="field">
-            <span>Code PIN / mot de passe actuel</span>
+            <span>Mot de passe actuel</span>
             <input type="password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} autoComplete="current-password" />
           </label>
           <label className="field">

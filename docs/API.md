@@ -9,13 +9,13 @@ Authentification : `Authorization: Bearer <token>`.
 ## Authentification
 | Méthode | Endpoint | Body | Réponse |
 |---|---|---|---|
-| POST | `/api/auth/member/login` | `{ phone, password, deviceKey? }` | `{ token, member, requiresPasswordChange }` |
-| POST | `/api/auth/password/change` | `{ currentPassword, newPassword }` (token temporaire) | `{ token }` |
+| POST | `/api/auth/member/login` | `{ name, password, deviceKey? }` (`name` = nom du membre attribué par l'admin, insensible à la casse ; `password` = mot de passe attribué par l'admin ; `identifier`/`fullName`/`phone` acceptés en alias) | `{ token, member, requiresPasswordChange }` |
+| POST | `/api/auth/password/change` | `{ currentPassword, newPassword }` (nouveau mot de passe : 10 caractères minimum, majuscule, minuscule, chiffre, symbole) | `{ token }` |
 | GET | `/api/auth/me` | — | profil membre |
-| POST | `/api/auth/secret-gate/admin` | `{ secret, password, deviceKey? }` | `{ token, admin }` |
+| POST | `/api/auth/admin/login` | `{ username, password }` | `{ token, admin }` |
 | GET | `/api/auth/admin/me` | — | profil admin |
 
-Verrouillage : 5 échecs membre → 15 min ; 3 échecs admin → 30 min. Session admin : 30 min d’inactivité.
+Verrouillage : 5 échecs membre → 15 min. Session admin : 30 min d’inactivité.
 
 ## Espace membre (token MEMBER)
 - `GET /api/member/dashboard` →
@@ -55,8 +55,8 @@ Verrouillage : 5 échecs membre → 15 min ; 3 échecs admin → 30 min. Session
 - `GET /api/admin/overview` → `{ cycle, members, totalSavings, totalInterest, totalDebt, openClaims, monthContributions }`
 - `GET /api/admin/members` → liste simple
 - `GET /api/admin/members/details` → liste avec épargne, mois payés, dette
-- `POST /api/admin/members` → `{ fullName, phone, monthlyCommitment, socialFund?, initialPin? }` → renvoie `initialPin` à communiquer au membre
-- `PATCH /api/admin/members/:id` → `{ fullName?, phone?, monthlyCommitment?, socialFund?, isActive?, resetPin? }`
+- `POST /api/admin/members` → `{ fullName, phone, monthlyCommitment, socialFund?, password? }` → renvoie `initialPassword` (mot de passe attribué au membre, à communiquer une seule fois ; généré si `password` vide)
+- `PATCH /api/admin/members/:id` → `{ fullName?, phone?, monthlyCommitment?, socialFund?, isActive?, resetPassword?, newPassword? }` → `resetPassword` réattribue un mot de passe généré (renvoyé `initialPassword`), `newPassword` fixe le mot de passe choisi par l'admin
 - `POST /api/admin/contributions` → `{ memberId, monthNumber, amount, fundType?: 'SAVINGS'|'SOCIAL', paymentDate? }`
 - `POST /api/admin/debts` → `{ memberId, principal }`
 - `GET /api/admin/debts` → dettes avec `memberName`, `memberCode`, `userId`
@@ -75,8 +75,8 @@ Verrouillage : 5 échecs membre → 15 min ; 3 échecs admin → 30 min. Session
 - `POST /api/admin/cycle/apply-interest` → `{ cycleId?, period? }` (déclenchement manuel)
 - `POST /api/admin/cycle/reminders` → génère les rappels J-5
 - `GET /api/admin/payouts?cycleId=` → tableau de répartition enregistré
-- `GET /api/admin/settings` → `{ interestRatePercent, maintenance404, cycleId, cycleName }`
-- `PATCH /api/admin/settings` → `{ interestRatePercent?, maintenance404? }` — modifie le taux d’intérêt du cycle actif et/ou active/désactive le mode 404 (toutes les API renvoient 404)
+- `GET /api/admin/settings` → `{ interestRatePercent, maintenance404, monthlySavings, monthlySocial, cycleId, cycleName }`
+- `PATCH /api/admin/settings` → `{ interestRatePercent?, maintenance404?, monthlySavings?, monthlySocial?, applyMonthlyToAllMembers? }` — modifie le taux d’intérêt du cycle actif, les montants mensuels standards (épargne et fonds social), applique ces montants à tous les membres et/ou active le mode 404 (toutes les API renvoient 404)
 - `GET /api/admin/mails` → `{ total, pending, sent, failed, mails: EmailOutbox[] }`
 - `GET /api/admin/mails/:id` → un mail de l’outbox
 - `POST /api/admin/mails/broadcast` → `{ subject?, body?, includeSuspended? }` → `{ sent }` — enregistre un mail pour chaque membre actif

@@ -1,15 +1,13 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { DatabaseService, UserRow, isoNow, uid } from '../database/database.service';
-import { hashPassword } from '../common/crypto';
+import { hashPassword, randomPassword } from '../common/crypto';
 import { toCents, formatCDF } from '../common/money';
 import { FinanceService } from '../finance/finance.service';
 import { MailService, MailVars } from '../mail/mail.service';
 import { SettingsService } from '../settings/settings.service';
 import { SeedService } from '../seed/seed.service';
 
-function randomPin(): string {
-  return String(Math.floor(100000 + Math.random() * 900000));
-}
+
 
 @Injectable()
 export class AdminService {
@@ -28,7 +26,7 @@ export class AdminService {
     const user = this.finance.findUser(memberId);
     if (user.role !== 'MEMBER') throw new BadRequestException('Action réservée aux comptes membres.');
     this.db.transaction(() => {
-      for (const table of ['TransactionsLedger', 'Payouts', 'Notifications', 'Claims', 'PendingContributions', 'Contributions', 'Debts']) {
+      for (const table of ['TransactionsLedger', 'Payouts', 'Notifications', 'Claims', 'PendingContributions', 'Contributions', 'Debts', 'Assistances']) {
         this.db.run(`DELETE FROM ${table} WHERE user_id = ?`, [memberId]);
       }
       this.db.run('DELETE FROM AuditLog WHERE actor_id = ? OR target_user_id = ?', [memberId, memberId]);
@@ -61,6 +59,7 @@ export class AdminService {
       for (const table of [
         'EmailsOutbox',
         'PendingContributions',
+        'Assistances',
         'Claims',
         'Notifications',
         'AuditLog',
@@ -97,12 +96,15 @@ export class AdminService {
     return this.finance.presentCycle(cycle);
   }
 
-  createMember(input: { fullName: string; phone: string; monthlyCommitment: number; socialFund?: number; initialPin?: string }) {
+  createMember(input: { fullName: string; phone: string; sex?: 'M' | 'F'; monthlyCommitment: number; socialFund?: number; password?: string; initialPassword?: string; initialPin?: string; requirePinChange?: boolean }) {
     const fullName = input.fullName?.trim();
     const phone = input.phone?.trim();
+    const sex = input.sex === 'M' || input.sex === 'F' ? input.sex : null;
     if (!fullName || fullName.length < 2) throw new BadRequestException('Le nom complet est obligatoire.');
     if (!/^\+?[0-9\s-]{8,20}$/.test(phone || '')) throw new BadRequestException('Numéro de téléphone invalide.');
     if (this.db.one('SELECT id FROM Users WHERE phone_number = ?', phone)) throw new BadRequestException('Ce numéro est déjà enregistré.');
+    // Connexion par nom : le nom doit être unique (insensible à la casse).
+    if (this.db.one("SELECT id FROM Users WHERE LOWER(TRIM(full_name)) = LOWER(?)", fullName)) throw new BadRequestException('Un membre porte déjà ce nom.');
     const monthly = toCents(input.monthlyCommitment);
     const social = toCents(input.socialFund || 0);
     if (monthly <= 0 || social < 0) throw new BadRequestException('La cotisation mensuelle doit être positive.');
@@ -111,15 +113,19 @@ export class AdminService {
       .reduce((_, row) => row.member_code, 'ECO-000');
     const nextNumber = Number(lastCode.split('-')[1] || 0) + 1;
     const memberCode = `ECO-${String(nextNumber).padStart(3, '0')}`;
-    const pin = input.initialPin || randomPin();
-    if (!/^\d{6}$/.test(pin)) throw new BadRequestException('Le code PIN doit comporter 6 chiffres.');
+    // Mot de passe/PIN attribué par l'administrateur ; si vide, un mot de passe fort est généré.
+    const assigned = (input.password ?? input.initialPassword ?? input.initialPin ?? '').trim();
+    const passwordGenerated = assigned.length === 0;
+    const password = passwordGenerated ? randomPassword() : assigned;
+    if (password.length < 4) throw new BadRequestException('Le mot de passe doit comporter au moins 4 caractères.');
+    const mustChange = input.requirePinChange === undefined ? false : !!input.requirePinChange;
     const id = uid();
     this.db.transaction(() => {
       this.db.run(
-        `INSERT INTO Users (id, member_code, full_name, phone_number, password_hash, role, monthly_commitment_cents,
+        `INSERT INTO Users (id, member_code, full_name, sex, phone_number, password_hash, role, monthly_commitment_cents,
           social_fund_cents, must_change_password, token_version, is_active, created_at)
-         VALUES (?, ?, ?, ?, ?, 'MEMBER', ?, ?, 1, 0, 1, ?)`,
-        [id, memberCode, fullName, phone, hashPassword(pin), monthly, social, isoNow()],
+         VALUES (?, ?, ?, ?, ?, ?, 'MEMBER', ?, ?, ?, 0, 1, ?)`,
+        [id, memberCode, fullName, sex, phone, hashPassword(password), monthly, social, mustChange ? 1 : 0, isoNow()],
       );
       this.finance.addAudit(null, 'MEMBER_CREATED', id, { memberCode, monthlyCommitment: monthly / 100 });
       this.mail.enqueue({
@@ -130,7 +136,19 @@ export class AdminService {
         vars: { name: fullName, amount: (monthly / 100).toString(), month: this.finance.cycleProgress(this.finance.activeCycle()).currentMonth },
       });
     });
-    return { id, memberCode, fullName, phoneNumber: phone, monthlyCommitment: monthly / 100, initialPin: pin };
+    return {
+      id,
+      memberCode,
+      fullName,
+      sex,
+      phoneNumber: phone,
+      monthlyCommitment: monthly / 100,
+      /** Mot de passe attribué au membre (à communiquer une seule fois). */
+      initialPassword: password,
+      initialPin: password,
+      passwordGenerated,
+      mustChangePassword: mustChange,
+    };
   }
 
   // ------------------------------------------------------------- paramètres
@@ -140,12 +158,14 @@ export class AdminService {
     return {
       interestRatePercent: cycle.interest_rate_bps / 100,
       maintenance404: this.settings.isMaintenance404(),
+      monthlySavings: Number(this.settings.get('monthly_savings_cents') || 0) / 100,
+      monthlySocial: Number(this.settings.get('monthly_social_cents') || 0) / 100,
       cycleId: cycle.id,
       cycleName: cycle.name,
     };
   }
 
-  updateSettings(dto: { interestRatePercent?: number; maintenance404?: boolean }) {
+  updateSettings(dto: { interestRatePercent?: number; maintenance404?: boolean; monthlySavings?: number; monthlySocial?: number; applyMonthlyToAllMembers?: boolean }) {
     const cycle = this.finance.activeCycle();
     if (dto.interestRatePercent !== undefined) {
       const percent = Number(dto.interestRatePercent);
@@ -156,6 +176,27 @@ export class AdminService {
     }
     if (dto.maintenance404 !== undefined) {
       this.settings.setMaintenance404(dto.maintenance404);
+    }
+    const savings = dto.monthlySavings === undefined ? undefined : toCents(dto.monthlySavings);
+    const social = dto.monthlySocial === undefined ? undefined : toCents(dto.monthlySocial);
+    if (savings !== undefined && savings <= 0) {
+      throw new BadRequestException('Le montant d’épargne mensuel doit être positif.');
+    }
+    if (social !== undefined && social < 0) {
+      throw new BadRequestException('Le montant du fonds social ne peut pas être négatif.');
+    }
+    if (savings !== undefined) this.settings.set('monthly_savings_cents', String(savings));
+    if (social !== undefined) this.settings.set('monthly_social_cents', String(social));
+    if (dto.applyMonthlyToAllMembers && (savings !== undefined || social !== undefined)) {
+      const currentSavings = savings ?? Number(this.settings.get('monthly_savings_cents') || 0);
+      const currentSocial = social ?? Number(this.settings.get('monthly_social_cents') || 0);
+      if (currentSavings <= 0) {
+        throw new BadRequestException('Définissez d’abord un montant d’épargne mensuel positif.');
+      }
+      this.db.run(
+        "UPDATE Users SET monthly_commitment_cents = ?, social_fund_cents = ? WHERE role = 'MEMBER'",
+        [currentSavings, currentSocial],
+      );
     }
     return this.getSettings();
   }
@@ -198,16 +239,20 @@ export class AdminService {
   updateMember(input: {
     memberId: string;
     fullName?: string;
+    sex?: 'M' | 'F';
     phone?: string;
     monthlyCommitment?: number;
     socialFund?: number;
     isActive?: boolean;
+    resetPassword?: boolean;
+    newPassword?: string;
     resetPin?: boolean;
   }, adminId: string) {
     const user = this.finance.findUser(input.memberId);
     if (user.role !== 'MEMBER') throw new BadRequestException('Action réservée aux comptes membres.');
     const next = {
       fullName: input.fullName?.trim() || user.full_name,
+      sex: input.sex === 'M' || input.sex === 'F' ? input.sex : user.sex,
       phone: input.phone?.trim() || user.phone_number,
       monthly: input.monthlyCommitment === undefined ? user.monthly_commitment_cents : toCents(input.monthlyCommitment),
       social: input.socialFund === undefined ? user.social_fund_cents : toCents(input.socialFund),
@@ -217,37 +262,51 @@ export class AdminService {
     if (this.db.one('SELECT id FROM Users WHERE phone_number = ? AND id <> ?', [next.phone, user.id])) {
       throw new BadRequestException('Ce numéro est déjà utilisé par un autre membre.');
     }
-    const pin = input.resetPin ? randomPin() : null;
+    // Connexion par nom : empêcher les doublons (insensible à la casse).
+    if (this.db.one("SELECT id FROM Users WHERE LOWER(TRIM(full_name)) = LOWER(?) AND id <> ?", [next.fullName, user.id])) {
+      throw new BadRequestException('Un autre membre porte déjà ce nom.');
+    }
+    // Réattribution du mot de passe par l'administrateur.
+    const resetRequested = input.resetPassword ?? input.resetPin ?? false;
+    let newPassword: string | null = null;
+    if (input.newPassword && input.newPassword.trim()) {
+      newPassword = input.newPassword.trim();
+      if (newPassword.length < 4) throw new BadRequestException('Le mot de passe doit comporter au moins 4 caractères.');
+    } else if (resetRequested) {
+      newPassword = randomPassword();
+    }
     this.db.transaction(() => {
       this.db.run(
-        `UPDATE Users SET full_name = ?, phone_number = ?, monthly_commitment_cents = ?, social_fund_cents = ?,
+        `UPDATE Users SET full_name = ?, sex = ?, phone_number = ?, monthly_commitment_cents = ?, social_fund_cents = ?,
           is_active = ?, password_hash = ?, must_change_password = ?, token_version = token_version + 1 WHERE id = ?`,
         [
           next.fullName,
+          next.sex,
           next.phone,
           next.monthly,
           next.social,
           next.isActive,
-          pin ? hashPassword(pin) : user.password_hash,
-          pin ? 1 : user.must_change_password,
+          newPassword ? hashPassword(newPassword) : user.password_hash,
+          newPassword ? 0 : user.must_change_password,
           user.id,
         ],
       );
-      this.finance.addAudit(adminId, pin ? 'PIN_RESET' : 'MEMBER_UPDATED', user.id, {
+      this.finance.addAudit(adminId, newPassword ? 'PASSWORD_RESET' : 'MEMBER_UPDATED', user.id, {
         isActive: !!next.isActive,
         monthlyCommitment: next.monthly / 100,
       });
     });
-    return { id: user.id, memberCode: user.member_code, initialPin: pin };
+    return { id: user.id, memberCode: user.member_code, initialPassword: newPassword, initialPin: newPassword, passwordReset: !!newPassword };
   }
 
-  listUsers(): Array<{ id: string; memberCode: string; fullName: string; phoneNumber: string; role: string; isActive: boolean; createdAt: string }> {
+  listUsers(): Array<{ id: string; memberCode: string; fullName: string; sex: string | null; phoneNumber: string; role: string; isActive: boolean; createdAt: string }> {
     return this.db
       .all<UserRow>('SELECT * FROM Users ORDER BY role DESC, member_code ASC')
       .map((row) => ({
         id: row.id,
         memberCode: row.member_code,
         fullName: row.full_name,
+        sex: row.sex ?? null,
         phoneNumber: row.phone_number,
         role: row.role,
         isActive: !!row.is_active,
@@ -302,6 +361,149 @@ export class AdminService {
       }));
   }
 
+  /** Remet à zéro cotisations et dettes de tous les membres pour l'exercice actif (les membres sont conservés). */
+  resetMemberFinancials(adminId?: string) {
+    const cycle = this.finance.activeCycle();
+    const result = this.db.transaction(() => {
+      const contributions = this.db.one<{ count: number }>('SELECT COUNT(*) AS count FROM Contributions WHERE cycle_id = ?', cycle.id)?.count || 0;
+      const debts = this.db.one<{ count: number }>('SELECT COUNT(*) AS count FROM Debts WHERE cycle_id = ?', cycle.id)?.count || 0;
+      const pending = this.db.one<{ count: number }>('SELECT COUNT(*) AS count FROM PendingContributions WHERE cycle_id = ?', cycle.id)?.count || 0;
+      this.db.run('DELETE FROM TransactionsLedger WHERE cycle_id = ?', cycle.id);
+      this.db.run('DELETE FROM Payouts WHERE cycle_id = ?', cycle.id);
+      this.db.run('DELETE FROM Contributions WHERE cycle_id = ?', cycle.id);
+      this.db.run('DELETE FROM Debts WHERE cycle_id = ?', cycle.id);
+      this.db.run('DELETE FROM Assistances WHERE cycle_id = ?', cycle.id);
+      this.db.run('DELETE FROM PendingContributions WHERE cycle_id = ?', cycle.id);
+      this.db.run('DELETE FROM Notifications WHERE cycle_id = ? AND type IN (?, ?, ?, ?)', [cycle.id, 'CONTRIBUTION', 'DEBT', 'INTEREST', 'PAYOUT']);
+      return { contributions, debts, pending };
+    });
+    this.finance.addAudit(adminId || null, 'FINANCIALS_RESET', null, { cycleId: cycle.id, ...result });
+    return { cycleId: cycle.id, cycleName: cycle.name, ...result };
+  }
+
+  /** Import en masse (ex. depuis Excel) : crée les membres manquants, mot de passe 1234 par défaut. */
+  importMembers(input: { members: Array<{ fullName: string; sex?: 'M' | 'F'; phone?: string; initialPin?: string }> }, adminId?: string) {
+    const rows = Array.isArray(input.members) ? input.members : [];
+    if (rows.length === 0) throw new BadRequestException('Aucun membre à importer.');
+    const settings = this.getSettings();
+    const monthlyCommitment = settings.monthlySavings > 0 ? settings.monthlySavings : 100;
+    const socialFund = settings.monthlySocial >= 0 ? settings.monthlySocial : 0;
+
+    let created = 0;
+    let skipped = 0;
+    const errors: Array<{ row: number; fullName: string; reason: string }> = [];
+    const createdMembers: Array<{ memberCode: string; fullName: string; phoneNumber: string; sex: string | null }> = [];
+
+    // Précharge les téléphones existants pour générer des placeholders uniques.
+    const usedPhones = new Set(this.db.all<{ phone_number: string }>('SELECT phone_number FROM Users').map((r) => r.phone_number));
+    let placeholderSeq = 1;
+    const nextPlaceholder = () => {
+      while (usedPhones.has(`+243000${String(placeholderSeq).padStart(6, '0')}`)) placeholderSeq += 1;
+      const phone = `+243000${String(placeholderSeq).padStart(6, '0')}`;
+      placeholderSeq += 1;
+      return phone;
+    };
+
+    for (let i = 0; i < rows.length; i += 1) {
+      const row = rows[i];
+      const fullName = String(row.fullName || '').trim().replace(/\s+/g, ' ');
+      if (!fullName) { skipped += 1; continue; }
+      const sex = row.sex === 'M' || row.sex === 'F' ? row.sex : null;
+      let phone = String(row.phone || '').trim().replace(/\s+/g, '');
+      if (!phone) phone = nextPlaceholder();
+      if (!phone.startsWith('+')) phone = phone.length >= 9 ? `+243${phone.replace(/^0/, '')}` : `+243${phone}`;
+      if (!/^\+?[0-9]{8,20}$/.test(phone)) { phone = nextPlaceholder(); }
+      if (usedPhones.has(phone)) { phone = nextPlaceholder(); }
+      if (this.db.one("SELECT id FROM Users WHERE LOWER(TRIM(full_name)) = LOWER(?)", fullName)) { skipped += 1; continue; }
+
+      try {
+        const member = this.createMember({
+          fullName,
+          sex: sex ?? undefined,
+          phone,
+          monthlyCommitment,
+          socialFund,
+          initialPin: row.initialPin || '1234',
+          requirePinChange: false,
+        });
+        usedPhones.add(phone);
+        created += 1;
+        createdMembers.push({ memberCode: member.memberCode, fullName: member.fullName, phoneNumber: member.phoneNumber, sex: member.sex });
+      } catch (err: any) {
+        errors.push({ row: i + 1, fullName, reason: err?.message || 'Erreur inconnue' });
+      }
+    }
+
+    this.finance.addAudit(adminId || null, 'MEMBERS_IMPORTED', null, { created, skipped, errors: errors.length });
+    return { created, skipped, errors, members: createdMembers };
+  }
+
+  /** Enregistre une assistance sociale (Mariage, Malade, Décès) pour un membre. */
+  createAssistance(input: { memberId: string; type: 'MARIAGE' | 'MALADE' | 'DECES'; amount: number; note?: string }, adminId?: string) {
+    const user = this.finance.findUser(input.memberId);
+    if (user.role !== 'MEMBER') throw new BadRequestException('Action réservée aux comptes membres.');
+    const amountCents = toCents(input.amount);
+    if (amountCents <= 0) throw new BadRequestException('Le montant doit être positif.');
+    const type = input.type;
+    if (!['MARIAGE', 'MALADE', 'DECES'].includes(type)) throw new BadRequestException('Type d’assistance invalide.');
+    const cycle = this.finance.activeCycle();
+    const id = uid();
+    const note = (input.note || '').trim() || null;
+    this.db.transaction(() => {
+      this.db.run(
+        `INSERT INTO Assistances (id, user_id, cycle_id, type, amount_cents, note, recorded_by, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [id, user.id, cycle.id, type, amountCents, note, adminId || null, isoNow()],
+      );
+      this.finance.addLedger({
+        userId: user.id,
+        cycleId: cycle.id,
+        type: 'ASSISTANCE',
+        amountCents: -amountCents,
+        balanceAfterCents: 0,
+        description: `Assistance ${type === 'MARIAGE' ? 'Mariage' : type === 'MALADE' ? 'Malade' : 'Décès'} — ${formatCDF(amountCents / 100)}${note ? ` (${note})` : ''}`,
+        recordedBy: adminId || null,
+      });
+      this.finance.addAudit(adminId || null, 'ASSISTANCE_GRANTED', user.id, { type, amount: amountCents / 100, note });
+      this.addNotification(user.id, cycle.id, 'ASSISTANCE', 'Assistance accordée', `Une assistance ${type.toLowerCase()} de ${formatCDF(amountCents / 100)} a été enregistrée pour votre compte.`);
+    });
+    return { id, memberId: user.id, memberCode: user.member_code, fullName: user.full_name, type, amount: amountCents / 100, note, createdAt: isoNow() };
+  }
+
+  private addNotification(userId: string, cycleId: string, type: string, title: string, message: string) {
+    this.db.run(
+      `INSERT INTO Notifications (id, user_id, cycle_id, type, title, message, due_date, is_read, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)`,
+      [uid(), userId, cycleId, type, title, message, null, isoNow()],
+    );
+  }
+
+  listAssistances() {
+    const cycle = this.finance.activeCycle();
+    const rows = this.db.all<any>(
+      `SELECT a.*, u.full_name, u.member_code
+       FROM Assistances a JOIN Users u ON u.id = a.user_id
+       WHERE a.cycle_id = ? ORDER BY a.created_at DESC`,
+      cycle.id,
+    );
+    const items = rows.map((row) => ({
+      id: row.id,
+      memberId: row.user_id,
+      memberCode: row.member_code,
+      fullName: row.full_name,
+      type: row.type,
+      amount: row.amount_cents / 100,
+      note: row.note,
+      createdAt: row.created_at,
+    }));
+    const total = items.reduce((s, i) => s + i.amount, 0);
+    const byType = {
+      MARIAGE: items.filter((i) => i.type === 'MARIAGE').reduce((s, i) => s + i.amount, 0),
+      MALADE: items.filter((i) => i.type === 'MALADE').reduce((s, i) => s + i.amount, 0),
+      DECES: items.filter((i) => i.type === 'DECES').reduce((s, i) => s + i.amount, 0),
+    };
+    return { cycle: this.finance.presentCycle(cycle), total, byType, items };
+  }
   reportCsv(cycleId?: string): string {
     const report = this.finance.closePreview(cycleId);
     const header = 'Code;Membre;Mois payes;Capital;Dividende;Dette deduite;Net';

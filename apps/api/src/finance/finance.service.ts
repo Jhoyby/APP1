@@ -84,12 +84,13 @@ export class FinanceService {
       (amount) => user.monthly_commitment_cents === 0 || amount >= user.monthly_commitment_cents,
     ).length;
     const monthsLeft = Math.max(0, 12 - paidMonths);
+    const monthlyTotalCents = user.monthly_commitment_cents + user.social_fund_cents;
     return {
       capitalCents,
       socialCents,
       paidMonths,
       monthsLeft,
-      remainingCents: monthsLeft * user.monthly_commitment_cents,
+      remainingCents: monthsLeft * monthlyTotalCents,
       progressPct: Math.round((paidMonths / 12) * 100),
       contributions: contributions.map((row) => ({
         id: row.id,
@@ -680,6 +681,17 @@ export class FinanceService {
     const monthContributionsCents = this.db
       .all<{ total: number }>('SELECT COALESCE(SUM(amount_paid_cents), 0) AS total FROM Contributions WHERE cycle_id = ? AND month_number = ?', [cycle.id, month])
       .reduce((_, row) => row.total, 0);
+    const totalSocialCents = this.db
+      .all<{ total: number }>("SELECT COALESCE(SUM(amount_paid_cents), 0) AS total FROM Contributions WHERE cycle_id = ? AND fund_type = 'SOCIAL'", cycle.id)
+      .reduce((_, row) => row.total, 0);
+    const totalAssistanceCents = this.db
+      .all<{ total: number }>('SELECT COALESCE(SUM(amount_cents), 0) AS total FROM Assistances WHERE cycle_id = ?', cycle.id)
+      .reduce((_, row) => row.total, 0);
+    const assistanceByType = {
+      MARIAGE: this.db.all<{ total: number }>("SELECT COALESCE(SUM(amount_cents),0) AS total FROM Assistances WHERE cycle_id = ? AND type='MARIAGE'", cycle.id).reduce((_, r) => r.total, 0) / 100,
+      MALADE: this.db.all<{ total: number }>("SELECT COALESCE(SUM(amount_cents),0) AS total FROM Assistances WHERE cycle_id = ? AND type='MALADE'", cycle.id).reduce((_, r) => r.total, 0) / 100,
+      DECES: this.db.all<{ total: number }>("SELECT COALESCE(SUM(amount_cents),0) AS total FROM Assistances WHERE cycle_id = ? AND type='DECES'", cycle.id).reduce((_, r) => r.total, 0) / 100,
+    };
     return {
       cycle: this.presentCycle(cycle),
       members,
@@ -688,6 +700,9 @@ export class FinanceService {
       totalDebt: totalDebtCents / 100,
       openClaims,
       monthContributions: monthContributionsCents / 100,
+      totalSocial: totalSocialCents / 100,
+      totalAssistance: totalAssistanceCents / 100,
+      assistanceByType,
     };
   }
 
@@ -702,6 +717,7 @@ export class FinanceService {
         id: member.id,
         memberCode: member.member_code,
         fullName: member.full_name,
+        sex: member.sex ?? null,
         phoneNumber: member.phone_number,
         monthlyCommitment: member.monthly_commitment_cents / 100,
         socialFund: member.social_fund_cents / 100,

@@ -2,10 +2,12 @@ import { BadRequestException, Body, Controller, Delete, Get, Header, NotFoundExc
 import { AdminGuard, AuthenticatedRequest } from '../auth/guards';
 import { AdminService } from './admin.service';
 import {
+  AssistanceDto,
   BroadcastMailDto,
   ContributionDto,
   CreateMemberDto,
   DebtDto,
+  ImportMembersDto,
   RepayDto,
   ResetDatabaseDto,
   UpdateCyclePeriodDto,
@@ -160,6 +162,25 @@ export class AdminController {
   @Get('cycle/close-preview')
   closePreview(@Query('cycleId') cycleId?: string) {
     return this.finance.closePreview(cycleId);
+  }
+
+  @Post('members/import')
+  importMembers(@Body() dto: ImportMembersDto, @Req() request: AuthenticatedRequest) {
+    return this.admin.importMembers(dto, request.adminId!);
+  }
+
+  @Post('cycle/reset-financials')
+  resetFinancials(@Req() request: AuthenticatedRequest) {
+    return this.admin.resetMemberFinancials(request.adminId!);
+  }
+  @Get('assistances')
+  assistances() {
+    return this.admin.listAssistances();
+  }
+
+  @Post('assistances')
+  createAssistance(@Body() dto: AssistanceDto, @Req() request: AuthenticatedRequest) {
+    return this.admin.createAssistance(dto, request.adminId!);
   }
 
   @Get('cycle/report')

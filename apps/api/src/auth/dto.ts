@@ -1,15 +1,21 @@
 import { IsString, IsNotEmpty, IsOptional, MinLength } from 'class-validator';
 
 export class MemberLoginDto {
-  @IsString() @IsNotEmpty() phone!: string;
+  /** Téléphone ou nom du membre. */
+  @IsOptional() @IsString() @IsNotEmpty() identifier?: string;
+  /** Alias accepté pour `identifier` (nom). */
+  @IsOptional() @IsString() @IsNotEmpty() name?: string;
+  /** Alias accepté pour `identifier` (nom complet). */
+  @IsOptional() @IsString() @IsNotEmpty() fullName?: string;
+  /** Alias accepté pour `identifier` (téléphone). */
+  @IsOptional() @IsString() @IsNotEmpty() phone?: string;
   @IsString() @IsNotEmpty() password!: string;
   @IsOptional() @IsString() deviceKey?: string;
 }
 
 export class AdminLoginDto {
-  @IsString() @IsNotEmpty() secret!: string;
+  @IsString() @IsNotEmpty() username!: string;
   @IsString() @IsNotEmpty() password!: string;
-  @IsOptional() @IsString() deviceKey?: string;
 }
 
 export class ChangePasswordDto {

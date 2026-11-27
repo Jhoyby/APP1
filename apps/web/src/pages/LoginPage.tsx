@@ -19,15 +19,15 @@ export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [phone, setPhone] = useState('');
+  const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
 
   const [gateOpen, setGateOpen] = useState(location.pathname === '/admin/gate');
-  const [secret, setSecret] = useState('');
-  const [masterPassword, setMasterPassword] = useState('');
+  const [adminName, setAdminName] = useState('');
+  const [adminPassword, setAdminPassword] = useState('');
   const [gateSubmitting, setGateSubmitting] = useState(false);
   const [gateError, setGateError] = useState('');
 
@@ -83,21 +83,21 @@ export function LoginPage() {
   const closeGate = () => {
     setGateOpen(false);
     setGateError('');
-    setSecret('');
-    setMasterPassword('');
+    setAdminName('');
+    setAdminPassword('');
     if (location.pathname === '/admin/gate') navigate('/login', { replace: true });
   };
 
   const submitMember = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setFormError('');
-    if (!phone.trim() || !password) {
-      setFormError('Veuillez saisir votre numéro de téléphone et votre code PIN.');
+    if (!name.trim() || !password) {
+      setFormError('Veuillez saisir votre nom et votre mot de passe.');
       return;
     }
     setSubmitting(true);
     try {
-      const result = await loginMember(phone.trim(), password);
+      const result = await loginMember(name.trim(), password);
       success(result.requiresPasswordChange ? 'Choisissez un nouveau mot de passe pour continuer.' : `Bienvenue ${result.member.fullName} !`);
       navigate(result.requiresPasswordChange ? '/changer-mot-de-passe' : '/', { replace: true });
     } catch (err) {
@@ -110,13 +110,13 @@ export function LoginPage() {
   const submitAdmin = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setGateError('');
-    if (!secret.trim() || !masterPassword) {
-      setGateError('Le code secret et le mot de passe maître sont requis.');
+    if (!adminName.trim() || !adminPassword) {
+      setGateError('Le nom d’administrateur et le mot de passe sont requis.');
       return;
     }
     setGateSubmitting(true);
     try {
-      const result = await loginAdmin(secret.trim(), masterPassword);
+      const result = await loginAdmin(adminName.trim(), adminPassword);
       success(`Portail administrateur ouvert, ${result.admin.fullName}.`);
       setGateOpen(false);
       navigate('/admin', { replace: true });
@@ -151,7 +151,7 @@ export function LoginPage() {
             <div className="login-features">
               <div><span><TrendingUp size={18} /></span><div><strong>Intérêts composés maîtrisés</strong><small>Simulation du mois suivant en un coup d’œil</small></div></div>
               <div><span><BadgeCheck size={18} /></span><div><strong>Audit horodaté</strong><small>Chaque opération est tracée et consultable</small></div></div>
-              <div><span><ShieldCheck size={18} /></span><div><strong>Données sécurisées</strong><small>Accès protégé par code PIN et mot de passe</small></div></div>
+              <div><span><ShieldCheck size={18} /></span><div><strong>Données sécurisées</strong><small>Accès protégé par mot de passe</small></div></div>
             </div>
           </div>
           <p className="login-hero__footer">© 2026 ECOFORCE · Caisse d’épargne & crédit solidaire</p>
@@ -170,18 +170,17 @@ export function LoginPage() {
 
             <form onSubmit={submitMember} className="form-stack">
               <label className="field">
-                <span>Numéro de téléphone</span>
+                <span>Nom</span>
                 <input
-                  type="tel"
-                  value={phone}
-                  onChange={(event) => setPhone(event.target.value)}
-                  placeholder="Ex. +243 970 000 000"
+                  type="text"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  placeholder="Votre nom (ex. Alice Mukendi)"
                   autoComplete="username"
-                  inputMode="tel"
                 />
               </label>
               <label className="field">
-                <span>Code PIN / Mot de passe</span>
+                <span>Mot de passe</span>
                 <div className="input-with-action">
                   <input
                     type={showPassword ? 'text' : 'password'}
@@ -200,7 +199,7 @@ export function LoginPage() {
               </button>
             </form>
 
-            <p className="login-card__hint"><LockKeyhole size={14} /> Votre accès est strictement personnel. Ne partagez jamais votre code PIN.</p>
+            <p className="login-card__hint"><LockKeyhole size={14} /> Votre accès est strictement personnel. Ne partagez jamais votre mot de passe.</p>
             <button type="button" className="version-link" onClick={onVersionClick}>{VERSION}</button>
           </div>
         </section>
@@ -219,12 +218,12 @@ export function LoginPage() {
         {gateError && <Alert variant="error">{gateError}</Alert>}
         <form onSubmit={submitAdmin} className="form-stack">
           <label className="field">
-            <span>Code secret</span>
-            <input type="password" value={secret} onChange={(event) => setSecret(event.target.value)} autoComplete="off" placeholder="Code de la passerelle" />
+            <span>Nom d’administrateur</span>
+            <input type="password" value={adminName} onChange={(event) => setAdminName(event.target.value)} autoComplete="off" placeholder="Code de la passerelle" />
           </label>
           <label className="field">
-            <span>Mot de passe maître</span>
-            <input type="password" value={masterPassword} onChange={(event) => setMasterPassword(event.target.value)} autoComplete="off" placeholder="Mot de passe administrateur" />
+            <span>Mot de passe</span>
+            <input type="password" value={adminPassword} onChange={(event) => setAdminPassword(event.target.value)} autoComplete="off" placeholder="Mot de passe administrateur" />
           </label>
           <button type="submit" className="btn btn--primary btn--block" disabled={gateSubmitting}>
             {gateSubmitting ? 'Vérification…' : 'Accéder à l’administration'}

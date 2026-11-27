@@ -13,7 +13,7 @@ services:
         sync: false
       - key: JWT_SECRET
         sync: false
-      - key: ADMIN_SECRET_GATE
+      - key: ADMIN_USERNAME
         sync: false
       - key: ADMIN_MASTER_PASSWORD
         sync: false

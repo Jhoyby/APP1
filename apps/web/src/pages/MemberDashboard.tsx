@@ -9,6 +9,7 @@ import {
   FileText,
   History,
   Landmark,
+  LogOut,
   PiggyBank,
   RefreshCw,
   ShieldCheck,
@@ -17,7 +18,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { api, errorMessage } from '../api/client';
 import { Card } from '../components/Card';
 import { DebtCard } from '../components/DebtCard';
@@ -54,7 +55,8 @@ const AI_RISK_TONES: Record<AiRiskLevel, 'success' | 'warning' | 'danger'> = {
 };
 
 export function MemberDashboard() {
-  const { member: authMember } = useAuth();
+  const { member: authMember, logoutMember } = useAuth();
+  const navigate = useNavigate();
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -165,7 +167,17 @@ export function MemberDashboard() {
       <section className="hero-card">
         <div className="hero-card__content">
           <span className="hero-card__eyebrow"><CalendarDays size={15} /> {cycle.name} — Suivi de l’épargne</span>
-          <h2>Bonjour {member?.fullName?.split(' ')[0] || 'membre'} 👋</h2>
+          <h2>
+            Bonjour {member?.fullName?.split(' ')[0] || 'membre'} 👋
+            <button
+              type="button"
+              className="btn btn--ghost btn--sm"
+              style={{ marginLeft: 12, verticalAlign: 'middle' }}
+              onClick={() => { logoutMember(); navigate('/', { replace: true }); }}
+            >
+              <LogOut size={15} /> Se déconnecter
+            </button>
+          </h2>
           <p className="hero-card__sub">
             Vous êtes au <strong>mois {cycle.currentMonth || 1} sur 12</strong> de votre exercice.
             {typeof cycle.daysRemaining === 'number' && cycle.daysRemaining > 0 && (
@@ -215,6 +227,12 @@ export function MemberDashboard() {
             ))}
           </div>
         </Card>
+      )}
+
+      {estimation.debt >= Math.max((member?.monthlyCommitment || 0) * 3, 100) && (
+        <Alert variant="error" title="Dette importante — remboursement recommandé">
+          Votre dette active s’élève à <strong>{formatCDF(estimation.debt)}</strong>. Pensez à la rembourser rapidement pour limiter les intérêts et préserver votre part finale.
+        </Alert>
       )}
 
       <div className="stats-grid">

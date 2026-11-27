@@ -7,6 +7,7 @@ import { ToastProvider } from './components/Toast';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { api } from './api/client';
 import { AdminAI } from './pages/AdminAI';
+import { AdminAssistances } from './pages/AdminAssistances';
 import { AdminAudit } from './pages/AdminAudit';
 import { AdminClaims } from './pages/AdminClaims';
 import { AdminClose } from './pages/AdminClose';
@@ -108,6 +109,7 @@ function RoutesView() {
           <Route path="/admin" element={<AdminOverview />} />
           <Route path="/admin/membres" element={<AdminMembers />} />
           <Route path="/admin/finances" element={<AdminFinance />} />
+          <Route path="/admin/assistances" element={<AdminAssistances />} />
           <Route path="/admin/reclamations" element={<AdminClaims />} />
           <Route path="/admin/analyse-ia" element={<AdminAI />} />
           <Route path="/admin/mails" element={<AdminMails />} />

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Post, Req, UseGuards } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { AdminLoginDto, ChangePasswordDto, MemberLoginDto } from './dto';
 import { AdminGuard, AllowTemp, AuthenticatedRequest, MemberGuard } from './guards';
@@ -9,12 +9,14 @@ export class AuthController {
 
   @Post('member/login')
   login(@Body() dto: MemberLoginDto, @Req() request: AuthenticatedRequest) {
-    return this.auth.loginMember(dto.phone, dto.password, dto.deviceKey || request.ip);
+    const identifier = (dto.identifier || dto.name || dto.fullName || dto.phone || '').trim();
+    if (!identifier) throw new BadRequestException('Saisissez votre numéro de téléphone ou votre nom.');
+    return this.auth.loginMember(identifier, dto.password, dto.deviceKey || request.ip);
   }
 
-  @Post('secret-gate/admin')
-  adminLogin(@Body() dto: AdminLoginDto, @Req() request: AuthenticatedRequest) {
-    return this.auth.adminLogin(dto.secret, dto.password, dto.deviceKey || request.ip);
+  @Post('admin/login')
+  adminLogin(@Body() dto: AdminLoginDto) {
+    return this.auth.adminLogin(dto.username, dto.password);
   }
 
   @Post('password/change')

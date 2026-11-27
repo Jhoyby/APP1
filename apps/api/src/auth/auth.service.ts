@@ -8,6 +8,13 @@ const TEMP_TTL = 60 * 15;
 const ADMIN_TTL = 60 * 60 * 8;
 const ADMIN_INACTIVITY_MS = 30 * 60 * 1000;
 
+/** Le mot de passe de l'admin est vérifié contre la base, avec repli sur ADMIN_MASTER_PASSWORD (.env). */
+function passwordMatchesAdmin(hash: string, password: string, isEnvUsername: boolean): boolean {
+  if (verifyPassword(hash, password)) return true;
+  const envPassword = process.env.ADMIN_MASTER_PASSWORD;
+  return isEnvUsername && !!envPassword && safeEqualText(password, envPassword);
+}
+
 @Injectable()
 export class AuthService {
   constructor(private readonly db: DatabaseService) {}
@@ -51,13 +58,26 @@ export class AuthService {
     };
   }
 
-  loginMember(phone: string, password: string, deviceKey = 'unknown'): { token: string; member: ReturnType<AuthService['publicUser']>; requiresPasswordChange: boolean } {
-    const key = `member:${phone.trim()}:${deviceKey}`;
+  /**
+   * Connexion membre : nom (attribué par l'administrateur) + mot de passe.
+   * `identifier` est le nom complet du membre (insensible à la casse). Pour
+   * compatibilité, le numéro de téléphone et le code membre restent acceptés.
+   */
+  loginMember(identifier: string, password: string, deviceKey = 'unknown'): { token: string; member: ReturnType<AuthService['publicUser']>; requiresPasswordChange: boolean } {
+    const term = identifier.trim();
+    const key = `member:${term.toLowerCase()}:${deviceKey}`;
     this.checkLock(key);
-    const user = this.db.one<UserRow>('SELECT * FROM Users WHERE phone_number = ? AND role = ?', [phone.trim(), 'MEMBER']);
+    const matches = this.db.all<UserRow>(
+      "SELECT * FROM Users WHERE role = 'MEMBER' AND (LOWER(TRIM(full_name)) = LOWER(?) OR LOWER(TRIM(member_code)) = LOWER(?) OR TRIM(phone_number) = ?)",
+      [term, term, term],
+    );
+    if (matches.length > 1) {
+      throw new UnauthorizedException('Plusieurs membres portent ce nom. Contactez l’administrateur.');
+    }
+    const user = matches[0];
     if (!user || !user.is_active || !verifyPassword(user.password_hash, password)) {
       this.fail(key, 5, 15);
-      throw new UnauthorizedException('Identifiant ou code PIN incorrect.');
+      throw new UnauthorizedException('Nom ou mot de passe incorrect.');
     }
     this.clear(key);
     const requiresPasswordChange = !!user.must_change_password;
@@ -70,12 +90,13 @@ export class AuthService {
   }
 
   changePassword(userId: string, currentPassword: string, newPassword: string): { token: string } {
-    if (!passwordIsStrong(newPassword)) {
-      throw new BadRequestException('Le mot de passe doit contenir 10 caractères minimum, une majuscule, une minuscule, un chiffre et un symbole.');
+    const isPin = /^\d{4}$/.test(newPassword);
+    if (!isPin && !passwordIsStrong(newPassword)) {
+      throw new BadRequestException('Le mot de passe doit comporter 10 caractères minimum (majuscule, minuscule, chiffre, symbole) ou être un code PIN de 4 chiffres.');
     }
     const user = this.db.one<UserRow>('SELECT * FROM Users WHERE id = ?', userId);
     if (!user || !verifyPassword(user.password_hash, currentPassword)) {
-      throw new UnauthorizedException('Code PIN actuel incorrect.');
+      throw new UnauthorizedException('Mot de passe actuel incorrect.');
     }
     const version = user.token_version + 1;
     this.db.run(
@@ -85,16 +106,19 @@ export class AuthService {
     return { token: signJwt({ sub: userId, role: 'MEMBER', typ: 'access', ver: version }, JWT_SECRET, MEMBER_TTL) };
   }
 
-  adminLogin(secret: string, password: string, deviceKey = 'unknown'): { token: string; admin: { id: string; fullName: string } } {
-    const key = `admin:${deviceKey}`;
-    this.checkLock(key);
-    const expectedSecret = process.env.ADMIN_SECRET_GATE || 'ECOFORCE-2026-ADMIN';
+  adminLogin(username: string, password: string): { token: string; admin: { id: string; fullName: string } } {
+    // Tentatives illimitées : aucun verrouillage après échecs.
     const admin = this.db.one<UserRow>("SELECT * FROM Users WHERE role = 'SUPER_ADMIN' AND is_active = 1");
-    if (!safeEqualText(secret, expectedSecret) || !admin || !verifyPassword(admin.password_hash, password)) {
-      this.fail(key, 3, 30);
-      throw new UnauthorizedException('Code secret ou mot de passe maître incorrect.');
+    const expectedUsername = (process.env.ADMIN_USERNAME || 'admin').trim().toLowerCase();
+    const provided = username.trim().toLowerCase();
+    const validUsername =
+      !!admin &&
+      (provided === expectedUsername ||
+        provided === admin.full_name.trim().toLowerCase() ||
+        provided === admin.member_code.trim().toLowerCase());
+    if (!admin || !validUsername || !passwordMatchesAdmin(admin.password_hash, password, provided === expectedUsername)) {
+      throw new UnauthorizedException('Nom d’administrateur ou mot de passe incorrect.');
     }
-    this.clear(key);
     this.db.run('UPDATE Users SET last_admin_seen_at = ? WHERE id = ?', [isoNow(), admin.id]);
     return {
       token: signJwt({ sub: admin.id, role: 'SUPER_ADMIN', typ: 'admin', ver: admin.token_version }, JWT_SECRET, ADMIN_TTL),

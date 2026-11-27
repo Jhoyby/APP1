@@ -1,4 +1,4 @@
-import { ArrowRight, CalendarCheck, Euro, ClipboardList, PiggyBank, RefreshCw, TrendingDown, Users, Wallet } from 'lucide-react';
+import { ArrowRight, CalendarCheck, Euro, ClipboardList, HandHeart, PiggyBank, RefreshCw, TrendingDown, Users, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { api, errorMessage } from '../api/client';
@@ -90,10 +90,12 @@ export function AdminOverview() {
         </div>
       </section>
 
-      <div className="stats-grid">
+      <div className="stats-grid stats-grid--six">
         <StatCard label="Total épargné" value={formatCDF(data.totalSavings)} hint="Cotisations de l’exercice" icon={<PiggyBank size={20} />} tone="green" />
-        <StatCard label="Intérêts générés" value={formatCDF(data.totalInterest)} hint="À répartir au prorata" icon={<TrendingDown size={20} />} tone="blue" />
-        <StatCard label="Encours des dettes" value={formatCDF(data.totalDebt)} hint="Dettes actives" icon={<Wallet size={20} />} tone="rose" />
+        <StatCard label="Fonds social" value={formatCDF(data.totalSocial || 0)} hint="Cotisations sociales" icon={<Wallet size={20} />} tone="amber" />
+        <StatCard label="Assistances" value={formatCDF(data.totalAssistance || 0)} hint={`Mariage ${formatCDF(data.assistanceByType?.MARIAGE || 0)} · Malade ${formatCDF(data.assistanceByType?.MALADE || 0)} · Décès ${formatCDF(data.assistanceByType?.DECES || 0)}`} icon={<HandHeart size={20} />} tone="rose" />
+        <StatCard label="Intérêts générés" value={formatCDF(data.totalInterest)} hint="À répartir au prorata" icon={<Euro size={20} />} tone="blue" />
+        <StatCard label="Encours des dettes" value={formatCDF(data.totalDebt)} hint="Dettes actives" icon={<TrendingDown size={20} />} tone="rose" />
         <StatCard label="Réclamations ouvertes" value={String(data.openClaims)} hint="En attente de traitement" icon={<ClipboardList size={20} />} tone="amber" />
       </div>
 

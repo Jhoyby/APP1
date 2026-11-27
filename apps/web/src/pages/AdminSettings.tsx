@@ -15,6 +15,9 @@ export function AdminSettings() {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [ratePercent, setRatePercent] = useState(0);
+  const [monthlySavings, setMonthlySavings] = useState(0);
+  const [monthlySocial, setMonthlySocial] = useState(0);
+  const [applyMonthlyToAllMembers, setApplyMonthlyToAllMembers] = useState(false);
   const [maintenance404, setMaintenance404] = useState(false);
   const [reseedDemo, setReseemDemo] = useState(true);
   const [resetOpen, setResetOpen] = useState(false);
@@ -27,6 +30,8 @@ export function AdminSettings() {
       const data = await api.get<AdminSettings>('/api/admin/settings');
       setSettings(data);
       setRatePercent(data.interestRatePercent);
+      setMonthlySavings(data.monthlySavings);
+      setMonthlySocial(data.monthlySocial);
       setMaintenance404(data.maintenance404);
     } catch (err) {
       setError(errorMessage(err));
@@ -47,11 +52,17 @@ export function AdminSettings() {
       const data = await api.patch<AdminSettings>('/api/admin/settings', {
         interestRatePercent: ratePercent,
         maintenance404,
+        monthlySavings,
+        monthlySocial,
+        applyMonthlyToAllMembers,
       });
       setSettings(data);
       setRatePercent(data.interestRatePercent);
+      setMonthlySavings(data.monthlySavings);
+      setMonthlySocial(data.monthlySocial);
       setMaintenance404(data.maintenance404);
-      success('Paramètres mis à jour.');
+      setApplyMonthlyToAllMembers(false);
+      success(applyMonthlyToAllMembers ? 'Montants standards enregistrés et appliqués à tous les membres.' : 'Paramètres mis à jour.');
     } catch (err) {
       const message = errorMessage(err);
       setError(message);
@@ -89,7 +100,7 @@ export function AdminSettings() {
         <div className="hero-card__content">
           <span className="hero-card__eyebrow"><Euro size={15} /> Taux d’intérêt · Exercice {settings.cycleName}</span>
           <h2>Paramètres globaux</h2>
-          <p>Modifiez le taux d’intérêt appliqué aux dettes actives et activez le mode 404 (toute l’application renvoie une page 404).</p>
+          <p>Modifiez le taux d’intérêt appliqué aux dettes actives, les cotisations mensuelles standard (épargne et social) et activez le mode 404.</p>
         </div>
         <div className="hero-card__meta">
           <span><ShieldAlert size={15} /> Mode 404 : {maintenance404 ? 'ACTIVÉ' : 'désactivé'}</span>
@@ -99,6 +110,8 @@ export function AdminSettings() {
 
       <div className="stats-grid">
         <StatCard label="Taux d’intérêt" value={`${ratePercent} %`} hint="Par mois, appliqué aux dettes actives" icon={<Euro size={20} />} tone="blue" />
+        <StatCard label="Épargne mensuelle" value={formatCDF(monthlySavings)} hint="Montant standard par membre" icon={<Wallet size={20} />} tone="green" />
+        <StatCard label="Fonds social" value={formatCDF(monthlySocial)} hint="Montant standard par membre" icon={<Wallet size={20} />} tone="green" />
         <StatCard label="Mode 404" value={maintenance404 ? 'Activé' : 'Désactivé'} hint={maintenance404 ? 'Toutes les API renvoient 404' : 'Application normale'} icon={<ShieldAlert size={20} />} tone={maintenance404 ? 'rose' : 'green'} />
       </div>
 
@@ -125,6 +138,44 @@ export function AdminSettings() {
             </p>
           </div>
         </div>
+
+        <Card title="Cotisation mensuelle standard" subtitle="Montants par défaut pour l’épargne et le fonds social" icon={<Wallet size={19} />}>
+          <div className="form-row">
+            <label className="field">
+              <span>Épargne mensuelle (FC)</span>
+              <input
+                type="number"
+                min="0.01"
+                step="0.01"
+                value={monthlySavings || ''}
+                onChange={(event) => setMonthlySavings(Number(event.target.value))}
+                required
+              />
+            </label>
+            <label className="field">
+              <span>Fonds social mensuel (FC)</span>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={monthlySocial || ''}
+                onChange={(event) => setMonthlySocial(Number(event.target.value))}
+              />
+            </label>
+          </div>
+          <p className="hint-text">
+            Ces montants préremplissent la création d’un membre : {formatCDF(monthlySavings)} d’épargne et {formatCDF(monthlySocial)} de fonds social par mois.
+          </p>
+          <label className="checkbox-field">
+            <input type="checkbox" checked={applyMonthlyToAllMembers} onChange={(event) => setApplyMonthlyToAllMembers(event.target.checked)} />
+            <span>Appliquer ces montants à tous les membres existants</span>
+          </label>
+          {applyMonthlyToAllMembers && (
+            <Alert variant="warning" title="Remplacement global">
+              Les cotisations mensuelles (épargne et fonds social) de tous les membres seront remplacées par ces montants.
+            </Alert>
+          )}
+        </Card>
 
         <Card title="Mode 404" subtitle="Tout le site affiche une page 404" icon={<ShieldAlert size={19} />}>
           <label className="field" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: '4px 0' }}>

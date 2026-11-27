@@ -54,8 +54,8 @@ Variables d'environnement principales (voir `.env.example`) :
 |---|---|---|
 | `PORT` | `3001` | Port de l'API |
 | `JWT_SECRET` | clé de dev | **À remplacer en production** |
-| `ADMIN_MASTER_PASSWORD` | `test123` | Mot de passe maître admin |
-| `ADMIN_SECRET_GATE` | `infoecof` | Code secret du portail caché |
+| `ADMIN_USERNAME` | `admin` | Nom de connexion du portail admin |
+| `ADMIN_MASTER_PASSWORD` | `test123` | Mot de passe administrateur |
 | `INTEREST_RATE_BPS` | `1000` | Taux mensuel en points de base (10 %) |
 | `SEED_DEMO_DATA` | `true` | Désactiver le seed automatique en production |
 | `ALLOWED_ORIGINS` | `localhost:5173,4173` | Origines autorisées (CORS) |
@@ -77,24 +77,26 @@ Le frontend lit `VITE_API_URL` (défaut `http://localhost:3001`) — voir `apps/
 
 **Espace membre :**
 
-| Membre | Téléphone | Code PIN |
+| Membre | Téléphone | Mot de passe |
 |---|---|---|
 | Alice Mukendi (ECO-001) | `+243810000001` | `123456` |
 | Bob Kalonji (ECO-002) | `+243810000002` | `123456` |
 | Chantal Nsimba, David Kabeya, Esther Tshala | `+243810000003` … `005` | `123456` |
 
+La connexion membre se fait avec le **nom** (`Alice Mukendi`, insensible à la casse) et le **mot de passe attribué par l'administrateur**.
+
 **Portail admin caché :**
 
 1. Sur l'écran de connexion, effectuez **5 clics rapides** (moins de 3 s) sur le numéro de version en bas de page.
 2. Puis **appuyez longuement (1,5 s) sur le logo ECOFORCE**.
-3. Une modale discrète apparaît : saisissez le code secret `infoecof` et le mot de passe maître `test123`.
+3. Une modale discrète apparaît : saisissez le nom d'administrateur `admin` et le mot de passe `test123` (tentatives illimitées).
 
 L'URL directe `/admin/gate` affiche également cette modale. **Aucun lien ni bouton admin n'est présent dans l'interface membre.**
 
 ## Fonctionnalités
 
 ### Espace membre
-- Connexion téléphone + PIN, **changement obligatoire du mot de passe** à la première connexion (token temporaire restrictif).
+- Connexion **nom + mot de passe attribué par l’administrateur** ; le membre peut ensuite changer son mot de passe.
 - Tableau de bord : jauge des **12 mois**, cotisations versées / restant, fonds social, encours de dette, **simulation « mois prochain »**, estimation en direct de la part finale (capital + dividende – dette), **conseil IA personnalisé** (score de risque, part nette projetée, conseils).
 - **Validation de paiement** : si une cotisation a été enregistrée avec consentement du membre, une carte liste le montant et le mois à valider (ou abandonner).
 - Réclamations avec **photo de preuve** (PNG/JPEG/WebP, 4 Mo max), catégories, suivi des statuts et réponse de l'administrateur.
@@ -103,8 +105,8 @@ L'URL directe `/admin/gate` affiche également cette modale. **Aucun lien ni bou
 - **Conseil IA personnalisé** : score de risque, part nette projetée et recommandations concrètes (régularisation, dette, réclamations).
 
 ### Espace administrateur (furtif)
-- Authentification Argon2id + code secret, **3 échecs = 30 min de blocage**, JWT avec **déconnexion après 30 min d'inactivité**.
-- Gestion des membres : création (PIN initial généré), modification, suspension, réinitialisation du PIN.
+- Authentification Argon2id + nom d'administrateur, **tentatives illimitées**, JWT avec **déconnexion après 30 min d'inactivité**.
+- Gestion des membres : création avec **mot de passe attribué par l’admin** (généré si vide), modification, suspension, **réattribution du mot de passe**.
 - Opérations : cotisation mensuelle (épargne / fonds social), octroi de prêt, remboursement total ou partiel.
 - Centre de réclamations : preuves, réponse, **régularisation en un clic** qui crédite une cotisation.
 - Clôture d'exercice : aperçu prorata, **export CSV**, clôture transactionnelle + création automatique du cycle suivant.
@@ -112,7 +114,7 @@ L'URL directe `/admin/gate` affiche également cette modale. **Aucun lien ni bou
 - **Analyse IA** : synthèse du portefeuille, prévision de clôture, scoring de risque par membre, détection d'anomalies, recommandations et questions en langage naturel.
 - **Diffusion de mails** (`/admin/mails`) : outbox des mails envoyés aux membres (cotisations, dettes, paiements, clôtures, reminders) avec statut et renvoi manuel. Sans SMTP configuré, les mails restent dans l'outbox avec l'erreur de livraison.
 - **Évolution des cotisations** (`/admin/evolution`) : graphique par mois de l'évolution des cotisations de tous les membres, plus la série détaillée par membre.
-- **Paramètres globaux** (`/admin/settings`) : modification du **taux d'intérêt** du cycle actif et activation du **mode 404** (toutes les pages affichent une erreur 404 jusqu'à désactivation).
+- **Paramètres globaux** (`/admin/settings`) : modification du **taux d'intérêt** du cycle actif, des **montants mensuels standards** (épargne et fonds social, avec application à tous les membres) et activation du **mode 404** (toutes les pages affichent une erreur 404 jusqu'à désactivation).
 
 ### Automatisations
 - Cron quotidien (UTC, 23h59) : intérêts composés le **dernier jour du mois**, rappels **5 jours avant l'échéance**, clôture automatique à la fin du 12ᵉ mois.
@@ -194,7 +196,7 @@ npm test
 - **money.test.ts** : conversions centimes, `ROUND_HALF_UP`, intérêts, prorata, taux.
 - **finance.test.ts** : composition mensuelle, idempotence, remboursement partiel, clôture et déduction de dette.
 - **analytics.test.ts** : statistiques, régression, projections, détection d'anomalies, bornes et niveaux du score de risque.
-- **api.e2e.test.ts** : santé, gardes JWT, secret gate + verrouillage, parcours membre/admin complet, changement de mot de passe obligatoire, endpoints IA (insights, scores, prévision, question libre, conseil membre), paramètres globaux (taux d'intérêt, mode 404), mails (broadcast, outbox), évolution des cotisations et validation de paiement membre.
+- **api.e2e.test.ts** : santé, gardes JWT, portail admin (nom + mot de passe), parcours membre/admin complet, connexion membre par nom + mot de passe attribué par l’admin, endpoints IA (insights, scores, prévision, question libre, conseil membre), paramètres globaux (taux d'intérêt, montants mensuels, mode 404), mails (broadcast, outbox), évolution des cotisations et validation de paiement membre.
 
 ## Structure du projet
 
@@ -226,7 +228,7 @@ Le projet est prêt pour un déploiement « one-click » avec **[Render](https:/
    - **Environment Variables** :
      - `NODE_ENV=production`, `PORT=3001`
      - `JWT_SECRET` (clé aléatoire 12+ chars)
-     - `ADMIN_SECRET_GATE` (votre code admin, ex. `infoecof`)
+     - `ADMIN_USERNAME` (nom de connexion admin, ex. `admin`)
      - `ADMIN_MASTER_PASSWORD` (mot de passe admin)
      - `ALLOWED_ORIGINS=https://votre-domaine.onrender.com,http://localhost:5173`
      - `SEED_DEMO_DATA=true` pour générer les données de démo au premier déploiement.

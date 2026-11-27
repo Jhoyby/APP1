@@ -6,15 +6,15 @@ import { EmptyState } from '../components/EmptyState';
 import { Modal } from '../components/Modal';
 import { ProgressBar } from '../components/ProgressBar';
 import { Alert, useToast } from '../components/Toast';
-import type { AdminMemberDetails, CreateMemberPayload, CreateMemberResponse, UpdateMemberPayload, UpdateMemberResponse } from '../types';
+import type { AdminMemberDetails, AdminSettings, CreateMemberPayload, CreateMemberResponse, UpdateMemberPayload, UpdateMemberResponse } from '../types';
 import { formatDate, formatCDF } from '../utils/format';
 
-const emptyCreate: CreateMemberPayload = { fullName: '', phone: '', monthlyCommitment: 0, socialFund: 0, initialPin: '' };
+const emptyCreate: CreateMemberPayload = { fullName: '', sex: undefined, phone: '', monthlyCommitment: 0, socialFund: 0, password: '' };
 
 interface PinReveal {
   memberCode?: string;
   fullName?: string;
-  pin: string;
+  password: string;
   action: 'creation' | 'reset';
 }
 
@@ -32,6 +32,7 @@ export function AdminMembers() {
   const [deleteTarget, setDeleteTarget] = useState<AdminMemberDetails | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
+  const [monthlyDefaults, setMonthlyDefaults] = useState({ savings: 0, social: 0 });
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -48,6 +49,13 @@ export function AdminMembers() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    api
+      .get<AdminSettings>('/api/admin/settings')
+      .then((settings) => setMonthlyDefaults({ savings: settings.monthlySavings, social: settings.monthlySocial }))
+      .catch(() => undefined);
+  }, []);
 
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -79,7 +87,11 @@ export function AdminMembers() {
   };
 
   const openCreate = () => {
-    setCreateForm(emptyCreate);
+    setCreateForm({
+      ...emptyCreate,
+      monthlyCommitment: monthlyDefaults.savings || 0,
+      socialFund: monthlyDefaults.social || 0,
+    });
     setFormError('');
     setCreateOpen(true);
   };
@@ -88,11 +100,12 @@ export function AdminMembers() {
     setEditMember(member);
     setEditForm({
       fullName: member.fullName,
+      sex: (member.sex as 'M' | 'F') || undefined,
       phone: member.phoneNumber,
       monthlyCommitment: member.monthlyCommitment,
       socialFund: member.socialFund,
       isActive: member.isActive,
-      resetPin: false,
+      resetPassword: false,
     });
     setFormError('');
   };
@@ -104,14 +117,15 @@ export function AdminMembers() {
     try {
       const payload: CreateMemberPayload = {
         fullName: createForm.fullName.trim(),
+        sex: createForm.sex,
         phone: createForm.phone.trim(),
         monthlyCommitment: Number(createForm.monthlyCommitment),
         socialFund: Number(createForm.socialFund || 0),
-        ...(createForm.initialPin?.trim() ? { initialPin: createForm.initialPin.trim() } : {}),
+        ...(createForm.password?.trim() ? { password: createForm.password.trim() } : {}),
       };
       const created = await api.post<CreateMemberResponse>('/api/admin/members', payload);
       setCreateOpen(false);
-      setPinReveal({ memberCode: created.memberCode, fullName: created.fullName, pin: created.initialPin, action: 'creation' });
+      setPinReveal({ memberCode: created.memberCode, fullName: created.fullName, password: created.initialPassword, action: 'creation' });
       success(`Membre ${created.memberCode} créé avec succès.`);
       await load();
     } catch (err) {
@@ -135,8 +149,8 @@ export function AdminMembers() {
         socialFund: editForm.socialFund === undefined ? undefined : Number(editForm.socialFund),
       });
       setEditMember(null);
-      if (result.initialPin) {
-        setPinReveal({ memberCode: result.memberCode, fullName: editForm.fullName, pin: result.initialPin, action: 'reset' });
+      if (result.initialPassword) {
+        setPinReveal({ memberCode: result.memberCode, fullName: editForm.fullName, password: result.initialPassword, action: 'reset' });
       } else {
         success('Compte membre mis à jour.');
       }
@@ -172,12 +186,13 @@ export function AdminMembers() {
           <div className="table-responsive">
             <table className="data-table data-table--striped">
               <thead>
-                <tr><th>Membre</th><th>Téléphone</th><th className="text-right">Cotisation</th><th className="text-right">Épargne</th><th>Progression</th><th className="text-right">Dette</th><th>Statut</th><th /></tr>
+                <tr><th>Membre</th><th>Sexe</th><th>Téléphone</th><th className="text-right">Cotisation</th><th className="text-right">Épargne</th><th>Progression</th><th className="text-right">Dette</th><th>Statut</th><th /></tr>
               </thead>
               <tbody>
                 {filtered.map((member) => (
                   <tr key={member.id}>
                     <td><strong>{member.fullName}</strong><small className="table-sub">{member.memberCode} · depuis {formatDate(member.createdAt)}</small></td>
+                    <td className="muted">{member.sex || '—'}</td>
                     <td className="muted">{member.phoneNumber}</td>
                     <td className="text-right">{formatCDF(member.monthlyCommitment)}</td>
                     <td className="text-right"><strong>{formatCDF(member.savings)}</strong></td>
@@ -212,18 +227,21 @@ export function AdminMembers() {
         open={createOpen}
         onClose={() => setCreateOpen(false)}
         title="Créer un nouveau membre"
-        subtitle="Un code PIN initial sera généré et affiché une seule fois."
+        subtitle="Un mot de passe initial sera généré et affiché une seule fois."
         footer={<><button type="button" className="btn btn--ghost" onClick={() => setCreateOpen(false)}>Annuler</button><button type="submit" form="create-member-form" className="btn btn--primary" disabled={submitting}>{submitting ? 'Création…' : 'Créer le compte'}</button></>}
       >
         {formError && <Alert variant="error">{formError}</Alert>}
         <form id="create-member-form" onSubmit={submitCreate} className="form-stack">
           <label className="field"><span>Nom complet</span><input value={createForm.fullName} onChange={(e) => setCreateForm({ ...createForm, fullName: e.target.value })} placeholder="Ex. Marie Kabila" required /></label>
-          <label className="field"><span>Numéro de téléphone</span><input type="tel" value={createForm.phone} onChange={(e) => setCreateForm({ ...createForm, phone: e.target.value })} placeholder="+243 970 000 000" required /></label>
+          <div className="form-row">
+            <label className="field"><span>Sexe</span><select value={createForm.sex || ''} onChange={(e) => setCreateForm({ ...createForm, sex: (e.target.value as 'M' | 'F') || undefined })}><option value="">—</option><option value="M">M</option><option value="F">F</option></select></label>
+            <label className="field"><span>Numéro de téléphone</span><input type="tel" value={createForm.phone} onChange={(e) => setCreateForm({ ...createForm, phone: e.target.value })} placeholder="+243 970 000 000" required /></label>
+          </div>
           <div className="form-row">
             <label className="field"><span>Cotisation mensuelle (FC)</span><input type="number" min="0.01" step="0.01" value={createForm.monthlyCommitment || ''} onChange={(e) => setCreateForm({ ...createForm, monthlyCommitment: Number(e.target.value) })} required /></label>
             <label className="field"><span>Fonds social (FC)</span><input type="number" min="0" step="0.01" value={createForm.socialFund || ''} onChange={(e) => setCreateForm({ ...createForm, socialFund: Number(e.target.value) })} /></label>
           </div>
-          <label className="field"><span>Code PIN initial (6 chiffres, optionnel)</span><input inputMode="numeric" maxLength={6} value={createForm.initialPin} onChange={(e) => setCreateForm({ ...createForm, initialPin: e.target.value.replace(/\D/g, '') })} placeholder="Laissé vide = généré automatiquement" /><small className="field__help">Le membre devra choisir un nouveau mot de passe à sa première connexion.</small></label>
+          <label className="field"><span>Mot de passe (optionnel)</span><input type="text" value={createForm.password} onChange={(e) => setCreateForm({ ...createForm, password: e.target.value })} placeholder="Laissé vide = généré automatiquement" autoComplete="new-password" /><small className="field__help">Mot de passe attribué au membre ; il se connecte avec son nom et ce mot de passe.</small></label>
         </form>
       </Modal>
 
@@ -237,28 +255,31 @@ export function AdminMembers() {
         {formError && <Alert variant="error">{formError}</Alert>}
         <form id="edit-member-form" onSubmit={submitEdit} className="form-stack">
           <label className="field"><span>Nom complet</span><input value={editForm.fullName || ''} onChange={(e) => setEditForm({ ...editForm, fullName: e.target.value })} required /></label>
-          <label className="field"><span>Téléphone</span><input type="tel" value={editForm.phone || ''} onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })} required /></label>
+          <div className="form-row">
+            <label className="field"><span>Sexe</span><select value={editForm.sex || ''} onChange={(e) => setEditForm({ ...editForm, sex: (e.target.value as 'M' | 'F') || undefined })}><option value="">—</option><option value="M">M</option><option value="F">F</option></select></label>
+            <label className="field"><span>Téléphone</span><input type="tel" value={editForm.phone || ''} onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })} required /></label>
+          </div>
           <div className="form-row">
             <label className="field"><span>Cotisation mensuelle (FC)</span><input type="number" min="0.01" step="0.01" value={editForm.monthlyCommitment ?? ''} onChange={(e) => setEditForm({ ...editForm, monthlyCommitment: Number(e.target.value) })} required /></label>
             <label className="field"><span>Fonds social (FC)</span><input type="number" min="0" step="0.01" value={editForm.socialFund ?? ''} onChange={(e) => setEditForm({ ...editForm, socialFund: Number(e.target.value) })} /></label>
           </div>
           <label className="checkbox-field"><input type="checkbox" checked={!!editForm.isActive} onChange={(e) => setEditForm({ ...editForm, isActive: e.target.checked })} /><span>Compte actif (décochez pour suspendre le membre)</span></label>
-          <label className="checkbox-field"><input type="checkbox" checked={!!editForm.resetPin} onChange={(e) => setEditForm({ ...editForm, resetPin: e.target.checked })} /><span><KeyRound size={15} /> Réinitialiser le code PIN</span></label>
+          <label className="checkbox-field"><input type="checkbox" checked={!!editForm.resetPassword} onChange={(e) => setEditForm({ ...editForm, resetPassword: e.target.checked })} /><span><KeyRound size={15} /> Réinitialiser le mot de passe</span></label>
         </form>
       </Modal>
 
-      <Modal open={!!pinReveal} onClose={() => setPinReveal(null)} title={pinReveal?.action === 'reset' ? 'Nouveau code PIN' : 'Compte membre créé'} size="sm" dismissible>
+      <Modal open={!!pinReveal} onClose={() => setPinReveal(null)} title={pinReveal?.action === 'reset' ? 'Nouveau mot de passe' : 'Compte membre créé'} size="sm" dismissible>
         {pinReveal && (
           <>
             <Alert variant="warning" title="À communiquer immédiatement">
-              Ce code PIN ne sera plus affiché. Transmettez-le en privé au membre.
+              Ce mot de passe ne sera plus affiché. Transmettez-le en privé au membre.
             </Alert>
             <div className="pin-reveal">
               <span>{pinReveal.memberCode} · {pinReveal.fullName}</span>
-              <strong>{pinReveal.pin}</strong>
-              <small>Le membre devra choisir un nouveau mot de passe lors de sa première connexion.</small>
+              <strong>{pinReveal.password}</strong>
+              <small>Le membre se connecte avec son nom et ce mot de passe.</small>
             </div>
-            <button className="btn btn--primary btn--block" onClick={() => setPinReveal(null)}>J’ai noté le code PIN</button>
+            <button className="btn btn--primary btn--block" onClick={() => setPinReveal(null)}>J’ai noté le mot de passe</button>
           </>
         )}
       </Modal>

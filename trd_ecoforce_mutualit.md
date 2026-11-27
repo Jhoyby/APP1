@@ -119,7 +119,7 @@ Chaque mois à la date d'échéance (à 23h59), un script automatisé exécute l
 | Méthode | Endpoint | Description | Rôle |
 | :--- | :--- | :--- | :--- |
 | `POST` | `/api/auth/member/login` | Connexion standard d'un membre | Public |
-| `POST` | `/api/auth/secret-gate/admin` | Authentification sur le portail caché Admin | Public (Furtif) |
+| `POST` | `/api/auth/admin/login` | Authentification sur le portail Admin (nom + mot de passe) | Public (Furtif) |
 | `GET` | `/api/member/dashboard` | Récupère cotisations, dettes, intérêts et projection fin d'année | Membre |
 | `POST` | `/api/member/claims` | Soumettre une réclamation avec photo de preuve | Membre |
 | `POST` | `/api/admin/members` | Créer un nouveau compte membre | Admin |

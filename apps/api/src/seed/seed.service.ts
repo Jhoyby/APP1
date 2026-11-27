@@ -20,13 +20,35 @@ export class SeedService {
 
   seedIfEmpty(): void {
     const count = this.db.one<{ count: number }>('SELECT COUNT(*) AS count FROM Users')?.count || 0;
-    if (count > 0) return;
+    if (count > 0) {
+      this.ensureDefaults();
+      return;
+    }
     if (process.env.SEED_DEMO_DATA === 'false') {
       this.logger.warn('Base vide mais SEED_DEMO_DATA=false : créez l’administrateur manuellement.');
       return;
     }
     this.seed();
     this.logger.log('Données de démonstration créées (5 membres, cotisations, dettes, réclamations).');
+  }
+
+  /** Migrations douces : montants mensuels standards par défaut. */
+  private ensureDefaults(): void {
+    if (this.db.one("SELECT key FROM Settings WHERE key = 'monthly_savings_cents'") === undefined) {
+      const sample = this.db.one<{ monthly_commitment_cents: number; social_fund_cents: number }>(
+        "SELECT monthly_commitment_cents, social_fund_cents FROM Users WHERE role = 'MEMBER' ORDER BY member_code ASC LIMIT 1",
+      );
+      this.db.run('INSERT INTO Settings (key, value, updated_at) VALUES (?, ?, ?)', [
+        'monthly_savings_cents',
+        String(sample?.monthly_commitment_cents || toCents(100)),
+        isoNow(),
+      ]);
+      this.db.run('INSERT INTO Settings (key, value, updated_at) VALUES (?, ?, ?)', [
+        'monthly_social_cents',
+        String(sample?.social_fund_cents || toCents(5)),
+        isoNow(),
+      ]);
+    }
   }
 
   seed(): void {
@@ -53,6 +75,10 @@ export class SeedService {
        VALUES (?, ?, ?, ?, ?, 'ACTIVE', NULL, ?)`,
       [cycle.id, cycle.name, cycle.start_date, cycle.end_date, cycle.interest_rate_bps, cycle.created_at],
     );
+
+    // Montants mensuels standards (préremplis à la création d'un membre).
+    this.db.run('INSERT INTO Settings (key, value, updated_at) VALUES (?, ?, ?)', ['monthly_savings_cents', String(toCents(100)), isoNow()]);
+    this.db.run('INSERT INTO Settings (key, value, updated_at) VALUES (?, ?, ?)', ['monthly_social_cents', String(toCents(5)), isoNow()]);
 
     const adminId = uid();
     this.db.run(

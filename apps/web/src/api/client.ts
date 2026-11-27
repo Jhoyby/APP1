@@ -49,8 +49,8 @@ export function notifyAuthChange(): void {
 }
 
 function inferTokenKind(path: string): TokenKind | 'none' {
+  if (path === '/api/auth/member/login' || path === '/api/auth/admin/login') return 'none';
   if (path.startsWith('/api/admin/') || path.startsWith('/api/auth/admin/')) return 'admin';
-  if (path === '/api/auth/member/login' || path === '/api/auth/secret-gate/admin') return 'none';
   return 'member';
 }
 
@@ -64,7 +64,7 @@ function extractMessage(payload: unknown, fallback: string): string {
 }
 
 function redirectOnUnauthorized(kind: TokenKind | 'none', path: string): void {
-  if (kind === 'none' || path === '/api/auth/member/login' || path === '/api/auth/secret-gate/admin') return;
+  if (kind === 'none' || path === '/api/auth/member/login' || path === '/api/auth/admin/login') return;
   clearToken(kind);
   const target = kind === 'admin' ? '/admin/gate' : '/login';
   if (window.location.pathname !== target) window.location.assign(target);

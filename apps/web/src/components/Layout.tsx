@@ -1,6 +1,6 @@
 import { Menu, WifiOff, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useOnline } from '../hooks/useOnline';
 import { ThemeSidebar } from './ThemeSidebar';
@@ -13,6 +13,7 @@ const TITLES: Record<string, { title: string; subtitle: string }> = {
   '/admin': { title: 'Vue d’ensemble', subtitle: 'Pilotage de la mutualité' },
   '/admin/membres': { title: 'Membres', subtitle: 'Gestion des comptes et des engagements' },
   '/admin/finances': { title: 'Finances', subtitle: 'Cotisations, prêts et remboursements' },
+  '/admin/assistances': { title: 'Assistances sociales', subtitle: 'Mariage, maladie, décès — suivi du fonds social' },
   '/admin/reclamations': { title: 'Centre de réclamations', subtitle: 'Traitement et régularisation des demandes' },
   '/admin/analyse-ia': { title: 'Analyse intelligente', subtitle: 'Prévisions, scores de risque et détection d’anomalies' },
   '/admin/audit': { title: 'Audit & grand livre', subtitle: 'Traçabilité complète des opérations' },
@@ -26,11 +27,18 @@ export function Layout({ mode = 'member' }: { mode?: 'member' | 'admin' }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const online = useOnline();
   const location = useLocation();
+  const navigate = useNavigate();
   const { member, admin, logoutMember, logoutAdmin } = useAuth();
   const page = TITLES[location.pathname] || (mode === 'admin' ? TITLES['/admin'] : TITLES['/']);
   const name = mode === 'admin' ? admin?.fullName || 'Administrateur' : member?.fullName || 'Membre';
 
   useEffect(() => setSidebarOpen(false), [location.pathname]);
+
+  const handleLogout = () => {
+    if (mode === 'admin') logoutAdmin();
+    else logoutMember();
+    navigate('/', { replace: true });
+  };
 
   return (
     <div className={`app-shell ${mode === 'admin' ? 'app-shell--admin' : ''}`}>
@@ -64,7 +72,7 @@ export function Layout({ mode = 'member' }: { mode?: 'member' | 'admin' }) {
                 <small>{mode === 'admin' ? 'Administrateur' : member?.memberCode || 'Membre'}</small>
               </div>
             </div>
-            <button type="button" className="btn btn--ghost btn--sm topbar__logout" onClick={mode === 'admin' ? logoutAdmin : logoutMember}>
+            <button type="button" className="btn btn--ghost btn--sm topbar__logout" onClick={handleLogout}>
               {mode === 'admin' ? 'Quitter l’administration' : 'Se déconnecter'}
             </button>
           </div>

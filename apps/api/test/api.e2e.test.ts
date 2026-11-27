@@ -16,15 +16,15 @@ beforeAll(async () => {
   process.env.ECOFORCE_DB_DIR = path.join(os.tmpdir(), `ecoforce-e2e-${Date.now()}`);
   process.env.ECOFORCE_DB_NAME = 'test.db';
   process.env.JWT_SECRET = 'e2e-secret-long-et-aleatoire-0123456789';
-  process.env.ADMIN_SECRET_GATE = 'E2E-SECRET';
+  process.env.ADMIN_USERNAME = 'admin';
   process.env.ADMIN_MASTER_PASSWORD = 'Admin@Ecoforce2026!';
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
   app = moduleRef.createNestApplication();
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
   await app.init();
   server = app.getHttpServer();
-  memberToken = (await request(server).post('/api/auth/member/login').send({ phone: '+243810000001', password: '123456' })).body.token;
-  adminToken = (await request(server).post('/api/auth/secret-gate/admin').send({ secret: 'E2E-SECRET', password: 'Admin@Ecoforce2026!' })).body.token;
+  memberToken = (await request(server).post('/api/auth/member/login').send({ name: 'Alice Mukendi', password: '123456' })).body.token;
+  adminToken = (await request(server).post('/api/auth/admin/login').send({ username: 'admin', password: 'Admin@Ecoforce2026!' })).body.token;
 });
 
 afterAll(async () => {
@@ -48,10 +48,12 @@ describe('API ECOFORCE (intégration)', () => {
     expect(response.body.estimation.net).toBeGreaterThan(0);
   });
 
-  it('protège le portail caché (secret + limitation des tentatives)', async () => {
-    const wrong = await request(server).post('/api/auth/secret-gate/admin').send({ secret: 'MAUVAIS', password: 'nimportequoi' });
-    expect(wrong.status).toBe(401);
-    const good = await request(server).post('/api/auth/secret-gate/admin').send({ secret: 'E2E-SECRET', password: 'Admin@Ecoforce2026!' });
+  it('protège le portail administrateur (nom + mot de passe, tentatives illimitées)', async () => {
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const wrong = await request(server).post('/api/auth/admin/login').send({ username: 'admin', password: 'nimportequoi' });
+      expect(wrong.status).toBe(401);
+    }
+    const good = await request(server).post('/api/auth/admin/login').send({ username: 'admin', password: 'Admin@Ecoforce2026!' });
     expect(good.status).toBe(201);
     expect(good.body.token).toBeTruthy();
     expect((await request(server).get('/api/admin/overview')).status).toBe(401);
@@ -65,7 +67,7 @@ describe('API ECOFORCE (intégration)', () => {
       .set(auth)
       .send({ fullName: 'Test Membre', phone: '+243899999999', monthlyCommitment: 75, socialFund: 5 });
     expect(created.status).toBe(201);
-    expect(created.body.initialPin).toMatch(/^\d{6}$/);
+    expect(created.body.initialPassword).toBeTruthy();
     const memberId = created.body.id;
 
     const contribution = await request(server)
@@ -106,20 +108,27 @@ describe('API ECOFORCE (intégration)', () => {
     expect(csv.text).toContain('Capital');
   });
 
-  it('impose le changement de mot de passe à la première connexion', async () => {
+  it('connexion membre par nom + mot de passe attribué par l’admin', async () => {
     const auth = { Authorization: `Bearer ${adminToken}` };
     const created = await request(server)
       .post('/api/admin/members')
       .set(auth)
-      .send({ fullName: 'Nouveau Membre', phone: '+243899999998', monthlyCommitment: 50, initialPin: '111111' });
-    const login = await request(server).post('/api/auth/member/login').send({ phone: created.body.phoneNumber, password: '111111' });
-    expect(login.body.requiresPasswordChange).toBe(true);
-    const temp = { Authorization: `Bearer ${login.body.token}` };
-    expect((await request(server).get('/api/member/dashboard').set(temp)).status).toBe(403);
+      .send({ fullName: 'Nouveau Membre', phone: '+243899999998', monthlyCommitment: 50, password: 'MotDePasse@123' });
+    expect(created.status).toBe(201);
+    expect(created.body.initialPassword).toBe('MotDePasse@123');
+    // Connexion avec le nom (insensible à la casse) + mot de passe attribué.
+    const login = await request(server).post('/api/auth/member/login').send({ name: created.body.fullName.toUpperCase(), password: 'MotDePasse@123' });
+    expect(login.status).toBe(201);
+    expect(login.body.requiresPasswordChange).toBe(false);
+    const memberAuth = { Authorization: `Bearer ${login.body.token}` };
+    expect((await request(server).get('/api/member/dashboard').set(memberAuth)).status).toBe(200);
+    // Mauvais mot de passe refusé.
+    expect((await request(server).post('/api/auth/member/login').send({ name: created.body.fullName, password: 'mauvais' })).status).toBe(401);
+    // Changement de mot de passe volontaire reste possible.
     const changed = await request(server)
       .post('/api/auth/password/change')
-      .set(temp)
-      .send({ currentPassword: '111111', newPassword: 'Nouveau@Code2026' });
+      .set(memberAuth)
+      .send({ currentPassword: 'MotDePasse@123', newPassword: 'Nouveau@Code2026' });
     expect(changed.status).toBe(201);
     const dashboard = await request(server).get('/api/member/dashboard').set('Authorization', `Bearer ${changed.body.token}`);
     expect(dashboard.status).toBe(200);
@@ -328,7 +337,7 @@ describe('API ECOFORCE — membres, période d’exercice, base de données', ()
     const reset = await request(server).post('/api/admin/database/reset').set(auth).send({ reseedDemo: true });
     expect(reset.status).toBe(201);
     expect(reset.body.reseedDemo).toBe(true);
-    const adminToken2 = (await request(server).post('/api/auth/secret-gate/admin').send({ secret: 'E2E-SECRET', password: 'Admin@Ecoforce2026!' })).body.token;
+    const adminToken2 = (await request(server).post('/api/auth/admin/login').send({ username: 'admin', password: 'Admin@Ecoforce2026!' })).body.token;
     const auth2 = { Authorization: `Bearer ${adminToken2}` };
     const overview = await request(server).get('/api/admin/overview').set(auth2);
     expect(overview.status).toBe(200);

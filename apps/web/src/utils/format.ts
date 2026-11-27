@@ -69,7 +69,8 @@ export const LEDGER_TYPE_LABELS: Record<string, string> = {
 export const AUDIT_ACTION_LABELS: Record<string, string> = {
   MEMBER_CREATED: 'Membre créé',
   MEMBER_UPDATED: 'Membre modifié',
-  PIN_RESET: 'Code PIN réinitialisé',
+  PIN_RESET: 'Mot de passe réinitialisé',
+  PASSWORD_RESET: 'Mot de passe réinitialisé',
   CONTRIBUTION_RECORDED: 'Cotisation enregistrée',
   DEBT_ISSUED: 'Prêt octroyé',
   DEBT_REPAYMENT: 'Remboursement enregistré',
