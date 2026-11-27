@@ -1,9 +1,15 @@
-# Connexion facile d'Render : service web (API NestJS) sur ecoforce.onrender.com.
+# Déploiement Render: service unique (API + frontend web servis par l'API).
+# Repo: https://github.com/Jhoyby/APP1
 services:
   - type: web
-    name: ecoforce-api
+    name: ecoforce
     runtime: docker
     plan: starter
+    healthCheckPath: /api/health
+    disk:
+      name: ecoforce-data
+      mountPath: /var/data
+      sizeGB: 1
     envVars:
       - key: NODE_ENV
         value: production
@@ -12,8 +18,14 @@ services:
       - key: ALLOWED_ORIGINS
         sync: false
       - key: JWT_SECRET
-        sync: false
+        generateValue: true
       - key: ADMIN_USERNAME
-        sync: false
+        value: admin
       - key: ADMIN_MASTER_PASSWORD
         sync: false
+      - key: SEED_DEMO_DATA
+        value: "false"
+      - key: ECOFORCE_DB_DIR
+        value: /var/data/data
+      - key: UPLOAD_DIR
+        value: /var/data/uploads

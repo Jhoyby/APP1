@@ -217,32 +217,17 @@ Ecoforce/
 
 ## Déploiement (Render)
 
-Le projet est prêt pour un déploiement « one-click » avec **[Render](https://render.com)** — notre recommandation pour une Mutualité (gestion web + base de données gérée, EU disponible, très équilibré prix/qualité) :
+Le repo est prêt pour un déploiement **single-service** sur [Render](https://render.com) : le Dockerfile build l’API + le frontend, et l’API sert le build web (`apps/web/dist`) en même origine.
 
-1. Créez un compte sur [render.com](https://render.com).
-2. **New Web Service** : connectez votre dépôt GitHub/GitLab (ou fichier ZIP si nécessaire).
-3. Configurez :
-   - **Repo** → racine du dépôt
-   - **Region** → *Frankfurt / Europe (EU)* si vous voulez les données en zone européenne
-   - **Plan** → `starter` ou plus selon la charge
-   - **Environment Variables** :
-     - `NODE_ENV=production`, `PORT=3001`
-     - `JWT_SECRET` (clé aléatoire 12+ chars)
-     - `ADMIN_USERNAME` (nom de connexion admin, ex. `admin`)
-     - `ADMIN_MASTER_PASSWORD` (mot de passe admin)
-     - `ALLOWED_ORIGINS=https://votre-domaine.onrender.com,http://localhost:5173`
-     - `SEED_DEMO_DATA=true` pour générer les données de démo au premier déploiement.
-4. Optionnel : ajoutez le `render.yaml` en racine du dépôt (Render détecte la configuration automatiquement).
-5. **Variable d’environnement typique en production** : le service tourne l’API sur `https://<votre-service>.onrender.com` ; enregistrez ce domaine dans `ALLOWED_ORIGINS`.
+1. Poussez le code sur GitHub (ex. `https://github.com/Jhoyby/APP1`).
+2. Sur Render : **New > Blueprint** (recommandé, utilise `render.yaml`) ou **New Web Service** avec runtime Docker.
+3. Vérifiez/configurez :
+   - **Disk persistant** monté sur `/var/data` (SQLite + uploads). Sans disque, les données sont perdues au redéploiement.
+   - **Variables d’environnement** : `ADMIN_MASTER_PASSWORD` (obligatoire), `ALLOWED_ORIGINS` (ex. `https://votre-service.onrender.com`), `JWT_SECRET` (généré par `render.yaml`), `SEED_DEMO_DATA=false` en production réelle.
+   - `ECOFORCE_DB_DIR=/var/data/data` et `UPLOAD_DIR=/var/data/uploads` sont définis par `render.yaml`.
+4. Déployez. L’application sera accessible sur l’URL Render ; le frontend appelle l’API en même origine (`VITE_API_URL` vide par défaut en build de production).
 
-> Le déploiement **utilise SQLite** (`data/ecoforce.db`) — suffisant pour une mutualité de taille modérée. Pour une gestion durable des données plus importante (franchise, cartographie des risques), le [passage à PostgreSQL](#passage-à-postgresql--production) est disponible.
-
-**Pour déployer le frontend Vite seul** (sur un second service Render ou Vercel) :
-
-```bash
-npm run dev:web   # développement local
-npm run build -w @ecoforce/web  # production
-```
+> **SQLite** convient à une mutualité de taille modérée avec disque persistant. Pour une montée en charge/multi-instance, voir [Passage à PostgreSQL / production](#passage-à-postgresql--production).
 
 ---
 

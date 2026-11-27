@@ -1,6 +1,7 @@
 import type { FundType } from '../types';
 
-export const API_BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') || 'http://localhost:3001';
+const envBase = import.meta.env.VITE_API_URL as string | undefined;
+export const API_BASE = envBase !== undefined ? envBase.replace(/\/$/, '') : (import.meta.env.DEV ? 'http://localhost:3001' : '');
 
 export const TOKEN_KEY = 'ecoforce_token';
 export const ADMIN_TOKEN_KEY = 'ecoforce_admin_token';
