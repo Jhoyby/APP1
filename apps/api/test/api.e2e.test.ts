@@ -23,7 +23,7 @@ beforeAll(async () => {
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
   await app.init();
   server = app.getHttpServer();
-  memberToken = (await request(server).post('/api/auth/member/login').send({ name: 'BOZAMA LANDU', password: '123456' })).body.token;
+  memberToken = (await request(server).post('/api/auth/member/login').send({ name: 'BAZOMA LANDU', password: '123456' })).body.token;
   adminToken = (await request(server).post('/api/auth/admin/login').send({ username: 'admin', password: 'Admin@Ecoforce2026!' })).body.token;
 });
 

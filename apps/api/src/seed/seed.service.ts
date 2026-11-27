@@ -95,7 +95,7 @@ export class SeedService {
     );
 
     const members = [
-      { name: 'BOZAMA LANDU', phone: '+243810000001', monthly: 100, social: 5, sex: 'M' },
+      { name: 'BAZOMA LANDU', phone: '+243810000001', monthly: 100, social: 5, sex: 'M' },
       { name: 'BONGOY EKO', phone: '+243810000002', monthly: 150, social: 5, sex: 'M' },
       { name: 'NSIMBA NZAU-NZAU', phone: '+243810000003', monthly: 80, social: 3, sex: 'M' },
       { name: 'MBUILU LUKALADIELA', phone: '+243810000004', monthly: 200, social: 10, sex: 'M' },

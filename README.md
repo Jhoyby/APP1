@@ -79,12 +79,12 @@ Le frontend lit `VITE_API_URL` (défaut `http://localhost:3001`) — voir `apps/
 
 | Membre | Téléphone | Mot de passe |
 |---|---|---|
-| BOZAMA LANDU (ECO-001) | `+243810000001` | `123456` |
+| BAZOMA LANDU (ECO-001) | `+243810000001` | `123456` |
 | BONGOY EKO (ECO-002) | `+243810000002` | `123456` |
 | NSIMBA NZAU-NZAU (ECO-003) | `+243810000003` | `123456` |
 | MBUILU LUKALADIELA (ECO-004) | `+243810000004` | `123456` |
 
-La connexion membre se fait avec le **nom** (`BOZAMA LANDU`, insensible à la casse) et le **mot de passe attribué par l'administrateur**.
+La connexion membre se fait avec le **nom** (`BAZOMA LANDU`, insensible à la casse) et le **mot de passe attribué par l'administrateur**.
 
 **Portail admin caché :**
 
